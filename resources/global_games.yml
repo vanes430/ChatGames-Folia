@@ -1,0 +1,189 @@
+triggers:
+  chance-after-game: 10
+  delay-seconds: 5
+  interval-minutes: 0
+  minimum-players: 2
+progress-bar:
+  enabled: true
+  color: YELLOW
+  style: SEGMENTED_10
+  announce-at:
+  - 25
+  - 50
+  - 75
+defaults:
+  goal: 10
+  duration-seconds: 180
+  min-contribution: 1
+  points: 1
+  points-per-contribution: 0
+  answers-per-question: 3
+  question-seconds: 15
+rewards:
+  completed:
+    reward_1:
+      data:
+      - '[consolecmd] give %player% iron_ingot 3'
+  failed: {}
+  top-contributors:
+    1:
+      reward_1:
+        data:
+        - '[consolecmd] give %player% diamond 1'
+    2:
+      reward_1:
+        data:
+        - '[consolecmd] give %player% gold_ingot 3'
+    3:
+      reward_1:
+        data:
+        - '[consolecmd] give %player% gold_ingot 1'
+messages:
+  start:
+  - ''
+  - '&6&l» GLOBAL %game%! &fSeluruh server bermain bersama.'
+  - '&f  Dapatkan &e%goal% jawaban benar &fdalam &e%time%s&f. Semua yang membantu mendapat hadiah!'
+  - '&7  Setiap soal butuh %answers% jawaban, jadi jangan menunggu pemain lain.'
+  - ''
+  race_start:
+  - ''
+  - '&6&l» GLOBAL BALAPAN! &fSeluruh server bermain bersama.'
+  - '&f  Kumpulkan &e%goal% %value% &fbersama dalam &e%time%s&f. Semua yang membantu mendapat hadiah!'
+  - ''
+  count_start:
+  - ''
+  - '&6&l» GLOBAL COUNT! &fHitung dari &e%start% &fsampai &e%target% &fper langkah &e%step% &fbersama!'
+  - '&7  Satu angka per pesan, secara berurutan. Tidak boleh ada yang menghitung dua kali berturut-turut. Sisa waktu %time%s.'
+  - ''
+  question:
+  - '&6&l» GLOBAL &7Soal #%question% &8| &e%progress%&7/&e%goal%'
+  question_over: '&8» &7Jawabannya &f%answer%&7.'
+  answered: '&8[%prefix%&8] &aBenar! &7Kamu sudah menyumbang &f%contribution% &7dari total server &f%progress%/%goal%&7.'
+  milestone: '&6&l» &e%reached%% &fselesai! &7(%progress%/%goal%, sisa %time%s)'
+  counted: '&e%player% &8» &f%number%'
+  count_broken:
+  - '&c%player% menyebut %number%: %reason%'
+  - '&fHitungan diulang dari &e%start%&f.'
+  count_broken_final:
+  - '&c%player% menyebut %number%: %reason%'
+  count_reasons:
+    ahead: terlalu jauh (angka berikutnya %next%)
+    behind: angka itu sudah dihitung (berikutnya %next%)
+    repeated: angka itu baru saja disebut
+    twice: tidak boleh ada yang menghitung dua angka berturut-turut
+  completed:
+  - ''
+  - '&6&l» TARGET TERCAPAI! &fServer berhasil mencapai &e%goal_text% &fdalam &e%seconds%s&f.'
+  - '&f  Top: &e%top_1% &7(%top_1_amount%)  &e%top_2% &7(%top_2_amount%)  &e%top_3% &7(%top_3_amount%)'
+  - '&f  &e%count% &fpemain mendapat hadiah.'
+  - ''
+  failed:
+  - ''
+  - '&6&l» GLOBAL SELESAI! &fServer mencapai &e%progress%/%goal% &7(%percent%%)&f. Lebih beruntung lain kali!'
+  - ''
+  rewarded: '&8[%prefix%&8] &aKontribusimu &f%contribution% &adan kamu mendapat &f%points% &apoin!'
+  too_little: '&8[%prefix%&8] &7Kontribusimu %contribution%; minimal %min% untuk mendapat hadiah.'
+  bar: '&6Global %game% &8| &f%progress%/%goal% &8| &e%time%s'
+words:
+  answers: correct answers
+  to: to
+games:
+  reaction:
+    enabled: true
+    goal: 10
+    duration-seconds: 120
+    question-seconds: 10
+  unscramble:
+    enabled: true
+    goal: 10
+    duration-seconds: 180
+  math:
+    enabled: true
+    goal: 15
+    duration-seconds: 240
+  sequence:
+    enabled: true
+    goal: 8
+    duration-seconds: 150
+  trivia:
+    enabled: true
+    goal: 8
+    duration-seconds: 180
+    question-seconds: 20
+  word_association:
+    enabled: true
+    goal: 8
+    duration-seconds: 150
+  fillout:
+    enabled: true
+    goal: 10
+    duration-seconds: 180
+  unreverse:
+    enabled: false
+  random:
+    enabled: false
+  variable:
+    enabled: false
+  hoverable:
+    enabled: false
+  clickable:
+    enabled: false
+  count:
+    enabled: true
+    duration-seconds: 120
+    no-double-count: true
+    on-mistake: reset
+    max-mistakes: 5
+    modes:
+      up:
+        start: 1
+        target: 20
+        step: 1
+      down:
+        start: 15
+        target: 1
+        step: 1
+      evens:
+        start: 2
+        target: 30
+        step: 2
+      fives:
+        start: 5
+        target: 75
+        step: 5
+  mine:
+    enabled: true
+    goal: 200
+    duration-seconds: 240
+  hunt:
+    enabled: true
+    goal: 40
+    duration-seconds: 240
+  place:
+    enabled: false
+    goal: 200
+    duration-seconds: 240
+  fish:
+    enabled: false
+    goal: 20
+    duration-seconds: 300
+  eat:
+    enabled: false
+    goal: 30
+    duration-seconds: 240
+  craft:
+    enabled: false
+    goal: 100
+    duration-seconds: 240
+  furnace:
+    enabled: false
+    goal: 64
+    duration-seconds: 300
+  tame:
+    enabled: false
+    goal: 15
+    duration-seconds: 300
+  shear:
+    enabled: false
+    goal: 40
+    duration-seconds: 240
