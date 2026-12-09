@@ -72,10 +72,9 @@ diff --git a/org/nsider/chatgames/games/utils/GameUtils.java b/org/nsider/chatga
 +         if (rewardParts.length > 4) {
              try {
 -               var5 = Math.max(1, Integer.parseInt(var2[4]));
--            } catch (NumberFormatException var7) {
--               this.plugin.getLogger().warning("Invalid amount in a reward: " + var2[4]);
 +               amount = Math.max(1, Integer.parseInt(rewardParts[4]));
-+            } catch (NumberFormatException ignoredNumberFormat) {
+             } catch (NumberFormatException var7) {
+-               this.plugin.getLogger().warning("Invalid amount in a reward: " + var2[4]);
 +               this.plugin.getLogger().warning("Invalid amount in a reward: " + rewardParts[4]);
              }
           }
