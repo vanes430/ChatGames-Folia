@@ -1,0 +1,737 @@
+unknown_command: '&8[%prefix%&8] &cPerintah tidak dikenal. Coba yang lain!'
+config_reloaded: '&8[%prefix%&8] &fFile konfigurasi sudah dimuat ulang!'
+config_reload_failed: '&8[%prefix%&8] &cBeberapa file gagal dimuat; cek console. File tersebut tetap memakai nilai sebelumnya.'
+config_reload_failed_file: '&8- &e%file%&7: baris %line%, kolom %column%'
+config_reload_failed_unreadable: '&8- &e%file%&7: file tidak bisa dibaca'
+not_enough_permissions: '&8[%prefix%&8] &cKamu tidak punya izin untuk menjalankan perintah ini!'
+player_only_command: '&8[%prefix%&8] &cPerintah ini hanya bisa dijalankan oleh pemain!'
+player_deleted: '&8[%prefix%&8] &cPemain &f%player% &csudah dihapus dari database!'
+player_not_found: '&8[%prefix%&8] &fPemain &c%player% &ftidak ditemukan'
+number_not_found_commands: '&8[%prefix%&8] &cAngka untuk perintah tidak ditemukan'
+points_added: '&8[%prefix%&8] &fMenambahkan &a%amount% &fpoin ke &c%player%'
+points_removed: '&8[%prefix%&8] &fMengurangi &a%amount% &fpoin dari &c%player%'
+points_set: '&8[%prefix%&8] &fPoin &c%player% &fdiatur ke &a%amount%'
+player_points: '&8[%prefix%&8] &fKamu punya &a%amount% &fpoin!'
+in_cooldown: '&8[%prefix%&8] &cBelum bisa dipakai, tunggu &e%time_left% &cdetik sebelum memakai perintah ini lagi'
+type_not_found: '&8[%prefix%&8] &fTipe material/entity untuk &c%type% &ftidak ditemukan'
+inventory_full: '&8[%prefix%&8] &cInventory penuh! &fHadiah dijatuhkan di lokasimu'
+
+no_winner_placeholder: '---'
+cannot_start_from_disabled: '&8[%prefix%&8] &cKamu tidak bisa memulai chat game dari world yang dinonaktifkan!'
+toggle_game: '&8[%prefix%&8] &fKamu sudah mengubah chat events menjadi &a%state%&f!'
+toggle_sound: '&8[%prefix%&8] &fKamu sudah mengubah suara chat game menjadi &a%state%&f!'
+toggleAllGames: '&8[%prefix%&8] &fKamu sudah mengubah &cSEMUA &fchat game menjadi &a%state%&f!'
+state-ON: 'ON'
+state-OFF: 'OFF'
+game_started: '&8[%prefix%&8] &aChat event &f%game% &asudah dimulai di chat kamu!'
+invalid_arguments: '&8[%prefix%&8] &fAda masalah saat memvalidasi argumen perintah!'
+cant_log_local: '&8[%prefix%&8] &cKamu tidak bisa melihat pesan log karena opsi ini nonaktif di config!'
+toggle_game_other: '&8[%prefix%&8] &fChat events &c%player% &fsudah diubah menjadi &a%state%&f!'
+toggle_sound_other: '&8[%prefix%&8] &fSuara chat game &c%player% &fsudah diubah menjadi &a%state%&f!'
+player_points_other: '&8[%prefix%&8] &c%player% &fpunya &a%amount% &fpoin!'
+data_loading: '&8[%prefix%&8] &cData pemain itu masih dimuat, coba lagi sebentar.'
+usage: '&8[%prefix%&8] &cCara pakai: &f%usage%'
+game_already_running: '&8[%prefix%&8] &cSudah ada chat game yang berjalan! Pakai &f/chatgames stop &cuntuk mengakhirinya dulu.'
+game_not_started: '&8[%prefix%&8] &cGame %game% tidak bisa dimulai dengan nilai itu. Cek console untuk detail.'
+no_games_enabled: '&8[%prefix%&8] &cTidak ada game yang aktif saat ini.'
+game_stopped: '&8[%prefix%&8] &fGame saat ini sudah dihentikan tanpa pemenang.'
+no_game_running: '&8[%prefix%&8] &cTidak ada chat game yang sedang berjalan.'
+global_not_enabled: '&8[%prefix%&8] &f%game% &ctidak diaktifkan sebagai global game di global_games.yml.'
+unknown_game: '&8[%prefix%&8] &cTidak ada game bernama &f%game%&c.'
+unknown_menu: '&8[%prefix%&8] &cTidak ada menu bernama &f%menu%&c.'
+
+presets:
+  loaded: '&8[%prefix%&8] &fLoaded the preset &a%preset% &f(%games%).'
+  cleared: '&8[%prefix%&8] &fNo preset is active any more; the games enabled in games.yml are used.'
+  saved: '&8[%prefix%&8] &fSaved the enabled games as the preset &a%preset% &f(%games%).'
+  not_found: '&8[%prefix%&8] &cThere is no preset called &f%preset%&c.'
+  invalid_name: '&8[%prefix%&8] &cPreset names can only use letters, numbers, - and _ (up to 32).'
+  list_header: '&8[%prefix%&8] &ePresets:'
+  list_entry: '&7- &f%preset%%active% &8(%games%)'
+  active_marker: ' &a(active)'
+  list_empty: '&8[%prefix%&8] &cNo presets are configured in presets.yml.'
+
+challenges:
+  completed: '&8[%prefix%&8] &a%period% challenge complete: &f%challenge%&a! Claim it with &f/chatgames claim&a.'
+  claimed: '&8[%prefix%&8] &aYou claimed &f%challenge%&a!'
+  nothing_to_claim: '&8[%prefix%&8] &cYou have nothing to claim right now.'
+  #/chatgames challenges. %period% is 'daily' or 'weekly' below; %resets% is the time left, e.g. 5h 12m
+  header: '&8[%prefix%&8] &e%period% challenges &7(%completed%/%total% done, resets in %resets%)'
+  entry: '&7- %challenge% &8- &7%description% &f%progress%/%amount% %status%'
+  status_in_progress: ''
+  status_ready: '&a[Ready to claim]'
+  status_claimed: '&7[Claimed]'
+  none: '&8[%prefix%&8] &cThere are no challenges right now.'
+  daily: 'Daily'
+  weekly: 'Weekly'
+  #The units in %resets%, e.g. 2d 5h, 5h 12m or 40m
+  time_days: '%amount%d'
+  time_hours: '%amount%h'
+  time_minutes: '%amount%m'
+  reset: '&8[%prefix%&8] &fReset &c%player%&f''s daily and weekly challenge progress.'
+
+streaks:
+  grew: '&8[%prefix%&8] &aYour %streak% &ais now &f%days% &aday(s)! Claim the reward with &f/chatgames claim&a.'
+  #%days% is one day, or a range such as 3-5 when several days are claimed at once
+  claimed: '&8[%prefix%&8] &aYou claimed your %streak% &areward (day %days%)!'
+  header: '&8[%prefix%&8] &eStreaks:'
+  entry: '&7- %streak% &8- &f%days% &7day(s), best &f%longest% %status%'
+  status_ready: '&a[%unclaimed% to claim]'
+  status_today: '&7[done today]'
+  status_waiting: '&e[not done today]'
+  none: '&8[%prefix%&8] &cStreaks are turned off.'
+  set: '&8[%prefix%&8] &fSet &c%player%&f''s %streak% &fto &a%days% &fday(s).'
+  unknown: '&8[%prefix%&8] &cThere is no streak called &f%type%&c. Use challenge, daily or global.'
+
+events:
+  unknown: '&8[%prefix%&8] &cThere is no event called &f%event%&c.'
+  started: '&8[%prefix%&8] &fStarted the event %event%&f.'
+  already_running: '&8[%prefix%&8] &cAn event is already running: %event%&c.'
+  cancelled: '&8[%prefix%&8] &cAnother plugin cancelled the event %event%&c.'
+  not_running: '&8[%prefix%&8] &cNo event is running.'
+  stopped: '&8[%prefix%&8] &fStopped the event %event%&f.'
+  list_header: '&8[%prefix%&8] &eEvents:'
+  list_entry: '&7- &f%id% &8(%event%&8) &7%steps% games, next: &f%next%%running%'
+  list_running: ' &a(running, game %step%/%steps%)'
+  list_empty: '&8[%prefix%&8] &cNo events are set up in events.yml.'
+  not_scheduled: 'not scheduled'
+  top_header: '&8[%prefix%&8] &eMost event points in %event%&e:'
+  top_entry: '&c%spot%. &f%player% &8| &e%points% &7points'
+  top_empty: '&8[%prefix%&8] &cNobody has scored in %event% &cyet.'
+
+discord:
+  test_sent: '&8[%prefix%&8] &fSent &a%amount% &ftest message(s) to Discord. If nothing shows up, the console says why.'
+  leaderboard_posted: '&8[%prefix%&8] &fThe leaderboard was sent to Discord.'
+  disabled: '&8[%prefix%&8] &cDiscord messages are off: set &fenabled: true &cin discord.yml.'
+  no_channel: '&8[%prefix%&8] &f%section% &chas no channel with a webhook or DiscordSRV channel in discord.yml.'
+  unknown_message: '&8[%prefix%&8] &cThere is no Discord message called &f%message%&c.'
+  empty_message: '&8[%prefix%&8] &f%message% &cis empty or missing in discord.yml.'
+
+logs:
+  no_logs: "&cNo logs available or an error occurred."
+  header: "&8[%prefix%&8] &eLast &6%amount% &elogs:"
+  entries:
+    # Game-related log entries
+    game:
+      start: "&aGame Starting: &f%game% | &aHas Answer: &f%hasAnswer% | &aAnswer: &f%answer%"
+      end: "&aGame Ending: &f%game% | &aHas Winner: &f%hasWinner% | &aWinners: &f%winners% | &aAnswer: &f%answer%"
+
+    # Race-related log entries for Material-type races
+    race:
+      start: "&aRace Starting: &f%race% | &aMaterial: &f%material% | &aAmount: &f%amount%"
+      end: "&aRace Ending: &f%race% | &aHas Winner: &f%hasWinner% | &aWinner: &f%winner% | &aMaterial: &f%material% | &aAmount: &f%amount%"
+
+    # Special entry for HUNT race (Entity-type race)
+    hunt:
+      start: "&aRace Starting: &f%race% | &aEntity: &f%entity% | &aAmount: &f%amount%"
+      end: "&aRace Ending: &f%race% | &aHas Winner: &f%hasWinner% | &aWinner: &f%winner% | &aEntity: &f%entity% | &aAmount: &f%amount%"
+
+#You can use <center> if you wish to do so in the top messages.
+top:
+  #You can leave empty if you want to disable a certain message out of all. (Excluding 'format' and 'player-stat-format')
+  header: '&b&m---------&e&lTOP CHAT&b&m---------'
+  #The separators value is that one message that is sent to space out the top 10 players from header and footer!
+  separators: ''
+  format: '&c%spot%. &f%player% &8| &e&l%points% &7points'
+  player-stat-format: '&7You`ve got &e&l%player_points% &7wins'
+  total-stat-format: '&7Total games won globally: &6&l%total_wins%'
+  footer: '&b&m---------------------------'
+
+  no_data_message: '&8[%prefix%&8] &cThere is no data yet! Win a chat game and get points!'
+
+TypersTop:
+  #You can leave empty if you want to disable a certain message out of all. (Excluding 'format' and 'player-stat-format')
+  header: '&b&m---------&e&lTOP FASTEST&b&m---------'
+  separators: ''
+  format: '&c%spot%. &f%player% &8| &e&l%time%&6s'
+  player-stat-format: '&7Your fastest time is &e&l%fastest_time%&6s'
+  footer: '&b&m------------------------------'
+
+  no_data_message: '&8[%prefix%&8] &cThere is no data yet! Win a chat game and be the fastest!'
+  top_disabled_message: '&8[%prefix%&8] &cThis function is currently disabled!'
+
+GameTypersTop:
+  #You can leave empty if you want to disable a certain message out of all. (Excluding 'format' and 'player-stat-format')
+  header: '&b&m---------&e&lTOP FASTEST - %game%&b&m---------'
+  separators: ''
+  format: '&c%spot%. &f%player% &8| &e&l%time%&6s'
+  player-stat-format: '&7Your fastest time is &e&l%fastest_time%&6s'
+  footer: '&b&m------------------------------'
+
+  no_data_message: '&8[%prefix%&8] &cThere is no data yet! Win a chat game and be the fastest!'
+  top_disabled_message: '&8[%prefix%&8] &cThis function is currently disabled!'
+
+help_command:
+  - '&8&m-------------------------------------------------'
+  - '&e&l-ChatGames-'
+  - '&6'
+  - '&6&lPERINTAH:'
+  - '&6'
+  - '&e/chatgames menu [menu] &8- &7Membuka menu: profile, challenges, streaks, leaderboards (atau menu apa pun di menus.yml).'
+  - '&e/chatgames profile [player] &8- &7Menampilkan statistikmu (atau pemain lain).'
+  - '&e/chatgames top &8- &7Menampilkan 10 pemain teratas dengan poin terbanyak.'
+  - '&e/chatgames fastest [game] &8- &7Menampilkan pemenang tercepat, keseluruhan atau per game.'
+  - '&e/chatgames points [player] &8- &7Menampilkan poinmu (atau pemain lain).'
+  - '&e/chatgames challenges &8- &7Menampilkan challenge harian dan mingguanmu.'
+  - '&e/chatgames streaks &8- &7Menampilkan streak kamu.'
+  - '&e/chatgames claim &8- &7Klaim hadiah challenge dan streak yang selesai.'
+  - '&e/chatgames event [list|top <event>] &8- &7Menampilkan daftar event game, atau siapa pencetak skor tertinggi di sebuah event.'
+  - '&e/chatgames toggle [player] &8- &7Mengaktifkan/menonaktifkan chat games untukmu.'
+  - '&e/chatgames togglesound [player] &8- &7Mengaktifkan/menonaktifkan suara chat game.'
+  - '&6'
+  - '&6&lADMIN:'
+  - '&e/chatgames admin &8- &7Membuka menu admin.'
+  - '&e/chatgames debug &8- &7Membuka menu debug: tes game apa pun secara privat, tanpa hadiah.'
+  - '&e/chatgames (game) [values] &8- &7Memulai game itu sekarang, opsional dengan kata/nilai kamu sendiri.'
+  - '&e/chatgames any &8- &7Memulai game yang akan dipilih rotasi berikutnya.'
+  - '&e/chatgames global <game> [values] &8- &7Memulai global game: seluruh server bermain bersama.'
+  - '&e/chatgames event start <event> | stop &8- &7Memulai atau menghentikan sebuah game event.'
+  - '&e/chatgames stop &8- &7Mengakhiri game yang sedang jalan tanpa pemenang.'
+  - '&e/chatgames toggleAll &8- &7Mengaktifkan/menonaktifkan rotasi game otomatis.'
+  - '&e/chatgames preset <list|load|save> [name] &8- &7Mengelola preset game.'
+  - '&e/chatgames +points|-points|setpoints <player> <amount> &8- &7Mengubah poin seorang pemain.'
+  - '&e/chatgames remove <player> &8- &7Menghapus data seorang pemain.'
+  - '&e/chatgames challenges reset <player> &8- &7Menghapus progres challenge seorang pemain.'
+  - '&e/chatgames streak set <player> <challenge|daily|global> <days> &8- &7Mengatur streak seorang pemain.'
+  - '&e/chatgames logs [amount] &8- &7Menampilkan log game terakhir.'
+  - '&e/chatgames discord <test <message|all>|leaderboard> &8- &7Mengirim pesan tes atau leaderboard ke Discord.'
+  - '&e/chatgames reload &8- &7Memuat ulang file konfigurasi.'
+  - '&6'
+  - '&6&lTIPE GAME:'
+  - '&7unscramble, unreverse, reaction, random, fillout, variable, clickable, math, sequence, memorize, guess_the_number, trivia, word_association, hoverable, hunt, mine, place, fish, craft, eat, furnace, tame, shear'
+  - '&8&m-------------------------------------------------'
+
+#Use <center> in LIST messages to center the messages, the lines with this will be centered!
+
+#############################
+##    CHATGAME MESSAGES    ##
+#############################
+#Shared by every game. A game can override them with its own 'hint_message' / 'countdown_actionbar' in its section below.
+hint_message: '&8[%prefix%&8] &ePetunjuk: &f%hint%'
+countdown_actionbar: '&e%seconds% &7detik tersisa'
+
+waiting_for_other_winners: '&8[%prefix%&8] &aJawabanmu benar! &fMenunggu pemenang lain...'
+wrong_case: '&8[%prefix%&8] &cHampir... Perhatikan huruf besar/kecilnya!'
+  #YOU CAN USE "%display_name%" AS A REPLACEMENT FOR %player% IN correct_message FOR ALL GAMES.
+  #
+  #YOU CAN ALSO USE %points_<position>% TO SHOW THE POINTS FOR THE PLAYER THAT WON.
+  #
+  #To display 1st, 2nd, 3rd winners, and so on use: %winner_<position>% and for time taken for each use %time_<position>%
+
+  ##EXAMPLE 2 WINNERS SCENARIO:
+  #
+  #correct_message:
+  #- ''
+  #- '<center>&r✓ ✯ %prefix% &r✯ ✓'
+  #- ''
+  #- '&7The correct answer was `&e%correct_answer%&7`! The winners are:'
+  #- '<center>&f1. &a%winner_1% - (&c%time_1%s&7)'
+  #- '<center>&f2. &a%winner_2% - (&c%time_2%s&7)'
+#- ''
+unscramble:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dunscramble&f: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7has correctly unscrambled `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe unscramble game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+unreverse:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dunreverse&f the word: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to unreverse `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe unreverse game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+reaction:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dwrite out&f the word: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to write out `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe reaction game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+guess_the_number:
+  hint_message: '&8[%prefix%&8] &eHint: it is between &f%hint%'
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dguess the number &fin the range of:'
+    - '<center>&f`&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the first to answer `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe guessing game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+memorize:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToMemorize% seconds &fto &dmemorize &fthis list:'
+    - ''
+    - '<center>&f`&b%selection%&f`'
+    - ''
+  messageAfterMemorized:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto write the list back &din order&f!'
+    - ''
+    - '<center>&fUse commas to separate each item! (e.g. `&bapple, banana, chocolate&f`)'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the first to write the list and got a prize! (&c%time_1%s&7)'
+    - ''
+    - '<center>&fThe list was: &f`&b%correct_answer%&f`'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe memorize game is now over!'
+    - ''
+    - '<center>&fThe list was: &f`&b%correct_answer%&f`'
+    - ''
+
+sequence:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dcomplete the sequence&f:'
+    - '<center>&f`&b%selection%&f`'
+    - ''
+  hint_message: '&8[%prefix%&8] &eHint: the next number is &f%hint%'
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the first to find `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe sequence game is now over!'
+    - '<center>The next number was &e%correct_answer%&f!'
+    - ''
+
+clickable:
+  clickableText: '&aClick Here!'
+  hoverText: '&eClick Here!'
+
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dclick&f the text:'
+    - ''
+    - '<center>&b%clickableText%'
+    - ''
+  #USE %winner_
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to click the text (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe clickable game is now over!'
+    - ''
+
+fillout:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dfill in&f the word: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to fill `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe fillout game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+hoverable:
+  hoverableText: '&eHover Here!'
+  hoverText: '&b%selection%'
+
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dwrite&f the word on the hover text:'
+    - ''
+    - '<center>&b%hoverableText%'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to write `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe hoverable game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+#In this game, a string of the length specified will be created with random characters
+random:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dwrite out&f: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to write `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe random game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+math:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dsolve&f: `&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to get `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe math game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+variable:
+  #This is the format in which they will appear, you may change amount of times %symbol% is repeated in 'line1and2-format' but all variables in line 3 are as they are shown.
+  line1and2-format: '&c%symbol%&f + &c%symbol%&f + &c%symbol%&f = &e'
+  line3-format: '&c%symbol_1%&f + &c%symbol_2%&f + &b%toGet% &f= &e%result%'
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &dsolve for&f: `&b%symbol%&f`'
+    - ''
+    - '<center>%line_1%'
+    - '<center>%line_2%'
+    - '<center>%line_3%'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the fastest to get `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe variable game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+#%selection% is the clues, %difficulty% easy/medium/hard.
+word_association:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto find the &dlink&f:'
+    - '<center>&b%selection%'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7found the link `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fNobody found the link.'
+    - '<center>The answer was &e%correct_answer%&f!'
+    - ''
+
+trivia:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToGuess% seconds &fto &danswer&f:'
+    - '<center>&f`&b%selection%&f`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner_1% &7was the first to answer `&e%correct_answer%&7` (&c%time_1%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToGuess%s &chave passed! &fThe trivia game is now over!'
+    - '<center>The correct answer was &e%correct_answer%&f!'
+    - ''
+
+#RACES
+#As of now, the races don't support multiple winners as I don't see a reason since they are 'races' or 'player challenges' that the first should get.
+
+#%value% is the material or mob, %amount% how many, %timeToComplete% the time limit in seconds.
+#In correct_message: %winner%, %winner_displayname%, %time% (seconds) and %points% (the winner's points).
+
+hunt:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dhunt&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished hunting `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe hunt challenge is now over!'
+
+mine:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dmine&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished mining `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe mine challenge is now over!'
+
+place:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dplace&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished placing `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe place challenge is now over!'
+
+fish:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dfish&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished fishing `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe fish challenge is now over!'
+
+eat:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &deat&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished eating `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe eat challenge is now over!'
+
+craft:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dcraft&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished crafting `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe craft challenge is now over!'
+furnace:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dcook&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished cooking `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe cooking challenge is now over!'
+
+tame:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dtame&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished taming `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe tame challenge is now over!'
+
+shear:
+  gameStartAnnouncement:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&fYou have &e%timeToComplete% seconds &fto &dshear&f: `&b%amount%&fx &3%value%`'
+    - ''
+  correct_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix% &r✯ ✓'
+    - ''
+    - '<center>&a%winner% &7finished shearing `&e%amount%&fx &3%value%&7` (&c%time%s&7) and got a prize!'
+    - ''
+  time_expired_message:
+    - ''
+    - '<center>&r✓ ✯ %prefix%&r ✯ ✓'
+    - ''
+    - '<center>&f%timeToComplete%s &chave passed! &fThe shear challenge is now over!'
