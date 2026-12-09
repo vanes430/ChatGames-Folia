@@ -60,6 +60,18 @@ body = """
 No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (async) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
 """
 
+[entries."org/nsider/chatgames/listeners/LoginListener.java"]
+subject = "LoginListener: replace ChatGamesScheduler facade with direct Folia scheduler calls"
+body = """
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
+"""
+
+[entries."org/nsider/chatgames/managers/LanguageManager.java"]
+subject = "LanguageManager: replace ChatGamesScheduler facade with direct Folia scheduler calls"
+body = """
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
+"""
+
 [entries."org/nsider/chatgames/menus/DebugMenu.java"]
 subject = "DebugMenu: replace ChatGamesScheduler facade with direct Folia scheduler calls"
 body = """
@@ -114,10 +126,22 @@ body = """
 No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (async, global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
 """
 
+[entries."org/nsider/chatgames/commands/sub/PointsCommand.java"]
+subject = "PointsCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls"
+body = """
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
+"""
+
 [entries."org/nsider/chatgames/commands/sub/PresetCommand.java"]
 subject = "PresetCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls"
 body = """
 No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+"""
+
+[entries."org/nsider/chatgames/commands/sub/ReloadCommand.java"]
+subject = "ReloadCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls"
+body = """
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
 """
 
 [entries."org/nsider/chatgames/commands/sub/RemoveCommand.java"]
@@ -130,6 +154,12 @@ No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (glo
 subject = "StartGameCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls"
 body = """
 No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+"""
+
+[entries."org/nsider/chatgames/commands/sub/StopCommand.java"]
+subject = "StopCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls"
+body = """
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
 """
 
 [entries."org/nsider/chatgames/commands/sub/ToggleAllCommand.java"]

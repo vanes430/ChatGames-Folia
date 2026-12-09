@@ -15,9 +15,9 @@ diff --git a/org/nsider/chatgames/games/manager/AnswerHandler.java b/org/nsider/
 -      GameSettings var5 = var2.getSettings();
 -      if (var4 == null || var5 == null || var2.isFinished()) {
 +   private boolean submit(Player player, Game game, String message) {
-+      Round object = game.getRound();
-+      GameSettings settings = game.getSettings();
-+      if (object == null || settings == null || game.isFinished()) {
++      Round objectAdditional = game.getRound();
++      GameSettings objectValue = game.getSettings();
++      if (objectAdditional == null || objectValue == null || game.isFinished()) {
           return false;
        }
  
@@ -34,22 +34,22 @@ diff --git a/org/nsider/chatgames/games/manager/AnswerHandler.java b/org/nsider/
 -            GameSoundManager.playGameSound(var1, "wrong-case");
 +      GameManager gameManager = this.plugin.getGameManager();
 +      if (gameManager.gamesIsToggled(player) && gameManager.worldEnabled(player)) {
-+         AnswerChecker.Result checkResult = AnswerChecker.check(object, message, settings.isCaseSensitive());
-+         if (checkResult == AnswerChecker.Result.WRONG_CASE) {
++         AnswerChecker.Result object2 = AnswerChecker.check(objectAdditional, message, objectValue.isCaseSensitive());
++         if (object2 == AnswerChecker.Result.WRONG_CASE) {
 +            MessageUtils.sendMessage(player, ConfigManager.getMessages().get(MessageKey.WRONG_CASE));
 +            GameSoundManager.playGameSound(player, "wrong-case");
              return false;
           }
  
 -         if (var7 != AnswerChecker.Result.CORRECT) {
-+         if (checkResult != AnswerChecker.Result.CORRECT) {
++         if (object2 != AnswerChecker.Result.CORRECT) {
              return false;
           }
  
 -         long var8 = var2.getElapsedMillis();
 -         if (var8 < var5.getMinAnswerMillis()) {
-+         long elapsedMillis = game.getElapsedMillis();
-+         if (elapsedMillis < settings.getMinAnswerMillis()) {
++         long object3 = game.getElapsedMillis();
++         if (object3 < objectValue.getMinAnswerMillis()) {
              this.plugin
                 .getLogger()
                 .warning(
@@ -60,10 +60,10 @@ diff --git a/org/nsider/chatgames/games/manager/AnswerHandler.java b/org/nsider/
 +                     + game.getGameConfigName()
                       + " in "
 -                     + var8
-+                     + elapsedMillis
++                     + object3
                       + " ms (minimum "
 -                     + var5.getMinAnswerMillis()
-+                     + settings.getMinAnswerMillis()
++                     + objectValue.getMinAnswerMillis()
                       + " ms); the answer was ignored."
                 );
              return false;
@@ -72,32 +72,32 @@ diff --git a/org/nsider/chatgames/games/manager/AnswerHandler.java b/org/nsider/
 -         ChatGamesAnswerEvent var10 = new ChatGamesAnswerEvent(var1, var2.getGameType(), var3, var8);
 -         Bukkit.getPluginManager().callEvent(var10);
 -         if (var10.isCancelled()) {
-+         ChatGamesAnswerEvent answerEvent = new ChatGamesAnswerEvent(player, game.getGameType(), message, elapsedMillis);
-+         Bukkit.getPluginManager().callEvent(answerEvent);
-+         if (answerEvent.isCancelled()) {
++         ChatGamesAnswerEvent object = new ChatGamesAnswerEvent(player, game.getGameType(), message, object3);
++         Bukkit.getPluginManager().callEvent(object);
++         if (object.isCancelled()) {
              return false;
           }
  
 -         PlayerResult var11 = var2.claimPlace(var1.getUniqueId());
 -         if (var11 == null) {
-+         PlayerResult result = game.claimPlace(player.getUniqueId());
-+         if (result == null) {
++         PlayerResult objectOther = game.claimPlace(player.getUniqueId());
++         if (objectOther == null) {
              return false;
           }
  
 -         this.award(var1, var2, var5, var11);
 -         if (var2.isFull()) {
 -            this.plugin.getScheduler().global(() -> var6.conclude(var2));
-+         this.award(player, game, settings, result);
++         this.award(player, game, objectValue, objectOther);
 +         if (game.isFull()) {
 +            Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> gameManager.conclude(game));
           } else {
 -            String var12 = ConfigManager.getMessagesConfig().getString("waiting_for_other_winners", "");
 -            if (!var12.isEmpty()) {
 -               MessageUtils.sendMessage(var1, var12);
-+            String waitingMessage = ConfigManager.getMessagesConfig().getString("waiting_for_other_winners", "");
-+            if (!waitingMessage.isEmpty()) {
-+               MessageUtils.sendMessage(player, waitingMessage);
++            String objectSecond = ConfigManager.getMessagesConfig().getString("waiting_for_other_winners", "");
++            if (!objectSecond.isEmpty()) {
++               MessageUtils.sendMessage(player, objectSecond);
              }
           }
  

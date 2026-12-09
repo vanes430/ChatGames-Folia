@@ -1,4 +1,6 @@
-Subject: StopCommand
+Subject: StopCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+ChatGamesScheduler facade removed in this file; its calls now invoke the Folia schedulers directly (global region / entity / async) at the same sites, and ChatGamesScheduler.Task references become ScheduledTask where applicable.
 
 ---
 diff --git a/org/nsider/chatgames/commands/sub/StopCommand.java b/org/nsider/chatgames/commands/sub/StopCommand.java

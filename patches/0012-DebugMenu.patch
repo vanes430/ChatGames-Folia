@@ -74,21 +74,17 @@ diff --git a/org/nsider/chatgames/menus/DebugMenu.java b/org/nsider/chatgames/me
        }
     }
  
-@@ -239,23 +241,23 @@
+@@ -239,7 +241,7 @@
        final Round round;
        final GameSettings settings;
        final double generateMillis;
 -      private final List<ChatGamesScheduler.Task> tasks = new ArrayList<>();
 +      private final List<ScheduledTask> tasks = new ArrayList<>();
  
--      Session(Round var1, GameSettings var2, double var3) {
--         this.round = var1;
--         this.settings = var2;
--         this.generateMillis = var3;
-+      Session(Round round, GameSettings settings, double timeoutSeconds) {
-+         this.round = round;
-+         this.settings = settings;
-+         this.generateMillis = timeoutSeconds;
+       Session(Round var1, GameSettings var2, double var3) {
+          this.round = var1;
+@@ -247,15 +249,15 @@
+          this.generateMillis = var3;
        }
  
 -      synchronized void add(@Nullable ChatGamesScheduler.Task var1) {

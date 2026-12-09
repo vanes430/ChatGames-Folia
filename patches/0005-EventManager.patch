@@ -55,47 +55,7 @@ diff --git a/org/nsider/chatgames/gameevents/EventManager.java b/org/nsider/chat
        }
     }
  
-@@ -84,9 +84,9 @@
-    }
- 
-    @Nonnull
--   public EventManager.StartResult start(@Nonnull String var1, boolean var2) {
--      EventDefinition var3 = this.config.get(var1);
--      if (var3 == null) {
-+   public EventManager.StartResult start(@Nonnull String eventId, boolean requireMinimumPlayers) {
-+      EventDefinition definition = this.config.get(eventId);
-+      if (definition == null) {
-          return EventManager.StartResult.UNKNOWN;
-       }
- 
-@@ -94,39 +94,39 @@
-          return EventManager.StartResult.ALREADY_RUNNING;
-       }
- 
--      if (var2 && this.plugin.getGameManager().getGamePlayerManager().getOnlinePlayers() < var3.getMinimumPlayers()) {
-+      if (requireMinimumPlayers && this.plugin.getGameManager().getGamePlayerManager().getOnlinePlayers() < definition.getMinimumPlayers()) {
-          return EventManager.StartResult.NOT_ENOUGH_PLAYERS;
-       }
- 
--      ChatGamesEventStartEvent var4 = new ChatGamesEventStartEvent(var3.getId(), var3.getName(), var2);
--      Bukkit.getPluginManager().callEvent(var4);
--      if (var4.isCancelled()) {
-+      ChatGamesEventStartEvent startEvent = new ChatGamesEventStartEvent(definition.getId(), definition.getName(), requireMinimumPlayers);
-+      Bukkit.getPluginManager().callEvent(startEvent);
-+      if (startEvent.isCancelled()) {
-          return EventManager.StartResult.CANCELLED;
-       }
- 
--      EventManager.Run var5 = new EventManager.Run(var3);
--      this.run = var5;
--      this.broadcast(Msg.of(messages("start")), var5);
--      this.scheduleStep(var5, var3.getPauseSeconds());
-+      EventManager.Run newRun = new EventManager.Run(definition);
-+      this.run = newRun;
-+      this.broadcast(Msg.of(messages("start")), newRun);
-+      this.scheduleStep(newRun, definition.getPauseSeconds());
-       return EventManager.StartResult.STARTED;
-    }
+@@ -113,20 +113,20 @@
  
     @Nullable
     public EventDefinition stop() {

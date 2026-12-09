@@ -30,13 +30,11 @@ diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nside
     @Nullable
     private volatile GlobalSession current;
     @Nullable
-@@ -46,18 +46,18 @@
-    }
+@@ -47,17 +47,17 @@
  
     public void load() {
--      this.config = GlobalGameConfig.load(ConfigManager.getGlobalGames(), var1x -> this.plugin.getLogger().warning("global_games.yml: " + var1x));
+       this.config = GlobalGameConfig.load(ConfigManager.getGlobalGames(), var1x -> this.plugin.getLogger().warning("global_games.yml: " + var1x));
 -      ChatGamesScheduler.cancel(this.interval);
-+      this.config = GlobalGameConfig.load(ConfigManager.getGlobalGames(), object -> this.plugin.getLogger().warning("global_games.yml: " + object));
 +      if (this.interval != null) this.interval.cancel();
        this.interval = null;
 -      int var1 = this.config.getIntervalMinutes();
@@ -56,7 +54,7 @@ diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nside
        this.interval = null;
        GlobalSession var1 = this.current;
        if (var1 != null && var1.getProgress().close(CoopProgress.Outcome.STOPPED)) {
-@@ -87,72 +87,72 @@
+@@ -87,14 +87,14 @@
        return var3 != null && this.plugin.getGameManager().startGame(var1, StartOptions.global(var3), var2);
     }
  
@@ -76,21 +74,17 @@ diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nside
           return false;
        }
  
--      GameManager var6 = this.plugin.getGameManager();
--      if (!var6.tryBegin()) {
-+      GameManager object = this.plugin.getGameManager();
-+      if (!object.tryBegin()) {
+@@ -103,25 +103,25 @@
           return false;
        }
  
 -      ChatGamesStartEvent var7 = new ChatGamesStartEvent(var1, "global: " + var5.getGoalText());
 -      Bukkit.getPluginManager().callEvent(var7);
 -      if (var7.isCancelled()) {
--         var6.endGame();
-+      ChatGamesStartEvent objectOther = new ChatGamesStartEvent(gameType, "global: " + session.getGoalText());
-+      Bukkit.getPluginManager().callEvent(objectOther);
-+      if (objectOther.isCancelled()) {
-+         object.endGame();
++      ChatGamesStartEvent object = new ChatGamesStartEvent(gameType, "global: " + session.getGoalText());
++      Bukkit.getPluginManager().callEvent(object);
++      if (object.isCancelled()) {
+          var6.endGame();
           return false;
        }
  
@@ -98,14 +92,14 @@ diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nside
 +      this.current = session;
        this.bar = new ProgressBar(this.config.getBar(), this.plugin.getLogger());
 -      Msg var8 = var5.startMessage();
-+      Msg objectSecond = session.startMessage();
++      Msg objectOther = session.startMessage();
  
 -      for (Player var10 : this.players()) {
 -         GameSoundManager.playGameSound(var10, "game-start");
 -         var8.send(var10);
 +      for (Player player : this.players()) {
 +         GameSoundManager.playGameSound(player, "game-start");
-+         objectSecond.send(player);
++         objectOther.send(player);
        }
  
 -      var5.begin();
@@ -117,36 +111,7 @@ diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nside
        return true;
     }
  
-    @Nullable
--   private GlobalSession create(GameType var1, GlobalGameConfig.Entry var2, StartOptions var3, String[] var4) {
--      if (var1.isGlobalOnly()) {
--         return CountSession.create(this.plugin, this, var2, var4);
-+   private GlobalSession create(GameType gameType, GlobalGameConfig.Entry entry, StartOptions options, String[] arguments) {
-+      if (gameType.isGlobalOnly()) {
-+         return CountSession.create(this.plugin, this, entry, arguments);
-       }
- 
--      if (!var1.isRace()) {
--         return QuestionStream.create(this.plugin, this, var2, var3, var4);
-+      if (!gameType.isRace()) {
-+         return QuestionStream.create(this.plugin, this, entry, options, arguments);
-       }
- 
--      Race var5 = this.plugin.getRaceManager().prepareGlobal(var1, var3, var4);
--      if (var5 == null) {
-+      Race object = this.plugin.getRaceManager().prepareGlobal(gameType, options, arguments);
-+      if (object == null) {
-          return null;
-       }
- 
--      if (var4.length > 1) {
--         var2 = var2.withGoal(var5.getAmount());
-+      if (arguments.length > 1) {
-+         entry = entry.withGoal(object.getAmount());
-       }
- 
--      return new GlobalRace(this.plugin, this, var2, var5);
-+      return new GlobalRace(this.plugin, this, entry, object);
+@@ -148,11 +148,11 @@
     }
  
     public void afterRegularGame() {

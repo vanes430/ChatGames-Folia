@@ -34,8 +34,8 @@ diff --git a/org/nsider/chatgames/reward/RewardManager.java b/org/nsider/chatgam
 +      } else if (resolvedCommand.startsWith("[playermsg]")) {
 +         player.sendMessage(MessageUtils.color(strip(resolvedCommand, "[playermsg]")));
 +      } else if (resolvedCommand.startsWith("[broadcast]")) {
-+         String broadcastText = MessageUtils.color(strip(resolvedCommand, "[broadcast]"));
-+         Bukkit.getOnlinePlayers().stream().filter(this.plugin.getGameManager()::worldEnabled).forEach(onlinePlayer -> onlinePlayer.sendMessage(broadcastText));
++         String objectOther = MessageUtils.color(strip(resolvedCommand, "[broadcast]"));
++         Bukkit.getOnlinePlayers().stream().filter(this.plugin.getGameManager()::worldEnabled).forEach(object -> object.sendMessage(objectOther));
 +      } else if (resolvedCommand.startsWith("[player_as_op]")) {
 +         if (Bukkit.isOwnedByCurrentRegion(player)) { CommandUtils.executeAsOp(player, strip(resolvedCommand, "[player_as_op]")); } else { player.getScheduler().run(this.plugin, task -> CommandUtils.executeAsOp(player, strip(resolvedCommand, "[player_as_op]")), null); }
 +      } else if (!GameRegistry.runRewardAction(this.plugin, player, resolvedCommand)) {

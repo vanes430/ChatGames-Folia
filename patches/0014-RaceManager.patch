@@ -41,11 +41,9 @@ diff --git a/org/nsider/chatgames/races/RaceManager.java b/org/nsider/chatgames/
           return false;
        } else {
 -         GameType var2 = var1.getType();
--         GameManager var3 = this.plugin.getGameManager();
--         if (!var3.tryBegin()) {
-+         GameType raceType = race.getType();
-+         GameManager gameManager = this.plugin.getGameManager();
-+         if (!gameManager.tryBegin()) {
++         GameType object = race.getType();
+          GameManager var3 = this.plugin.getGameManager();
+          if (!var3.tryBegin()) {
              return false;
           } else {
 -            this.current = var1;
@@ -53,12 +51,11 @@ diff --git a/org/nsider/chatgames/races/RaceManager.java b/org/nsider/chatgames/
 -            Bukkit.getPluginManager().callEvent(var4);
 -            if (var4.isCancelled()) {
 +            this.current = race;
-+            ChatGamesStartEvent startEvent = new ChatGamesStartEvent(raceType, null);
-+            Bukkit.getPluginManager().callEvent(startEvent);
-+            if (startEvent.isCancelled()) {
++            ChatGamesStartEvent objectOther = new ChatGamesStartEvent(object, null);
++            Bukkit.getPluginManager().callEvent(objectOther);
++            if (objectOther.isCancelled()) {
                 this.current = null;
--               var3.endGame();
-+               gameManager.endGame();
+                var3.endGame();
                 return false;
              } else {
 -               this.announceStart(var1);

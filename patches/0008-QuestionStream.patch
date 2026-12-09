@@ -13,18 +13,7 @@ diff --git a/org/nsider/chatgames/globalgames/QuestionStream.java b/org/nsider/c
  import java.util.HashSet;
  import java.util.Set;
  import java.util.UUID;
-@@ -70,30 +71,30 @@
- 
-    private void nextQuestion() {
-       if (!this.progress.isOver()) {
--         Game var1 = this.question;
--         if (var1 != null) {
--            for (PlayerResult var3 : var1.getResultsByPlace()) {
--               this.playing.add(var3.getUuid());
-+         Game previousGame = this.question;
-+         if (previousGame != null) {
-+            for (PlayerResult result : previousGame.getResultsByPlace()) {
-+               this.playing.add(result.getUuid());
+@@ -77,23 +78,23 @@
              }
           }
  

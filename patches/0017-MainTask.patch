@@ -30,7 +30,7 @@ diff --git a/org/nsider/chatgames/tasks/MainTask.java b/org/nsider/chatgames/tas
     private volatile long nextRoundAt;
     private GameType lastGame;
     private static final int MAX_WEIGHT = 1000000;
-@@ -33,27 +34,27 @@
+@@ -33,15 +34,15 @@
     }
  
     public void enable() {
@@ -50,13 +50,7 @@ diff --git a/org/nsider/chatgames/tasks/MainTask.java b/org/nsider/chatgames/tas
           if (this.taskEnabled) {
              try {
                 this.doTask();
--            } catch (RuntimeException var5) {
--               this.plugin.getLogger().log(Level.SEVERE, "A game failed to start; the rotation continues with the next one.", var5);
-+            } catch (RuntimeException ex) {
-+               this.plugin.getLogger().log(Level.SEVERE, "A game failed to start; the rotation continues with the next one.", ex);
-             } finally {
-                if (this.taskEnabled) {
-                   this.scheduleNext();
+@@ -53,7 +54,7 @@
                 }
              }
           }

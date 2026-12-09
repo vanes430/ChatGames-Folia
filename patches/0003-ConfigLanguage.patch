@@ -48,11 +48,9 @@ diff --git a/org/nsider/chatgames/config/ConfigLanguage.java b/org/nsider/chatga
 +                     Map languagesByCode;
                       try {
 -                        var5x = this.languages();
--                     } catch (IOException var15) {
--                        this.plugin.getLogger().log(Level.FINE, "Could not check config translations: " + var15.getMessage());
 +                        languagesByCode = this.languages();
-+                     } catch (IOException ioException) {
-+                        this.plugin.getLogger().log(Level.FINE, "Could not check config translations: " + ioException.getMessage());
+                      } catch (IOException var15) {
+                         this.plugin.getLogger().log(Level.FINE, "Could not check config translations: " + var15.getMessage());
                          return;
                       }
  
