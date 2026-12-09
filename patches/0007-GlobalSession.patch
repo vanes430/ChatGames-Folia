@@ -1,0 +1,56 @@
+Subject: GlobalSession: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/globalgames/GlobalSession.java b/org/nsider/chatgames/globalgames/GlobalSession.java
+--- a/org/nsider/chatgames/globalgames/GlobalSession.java
++++ b/org/nsider/chatgames/globalgames/GlobalSession.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.globalgames;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.UUID;
+@@ -9,7 +10,6 @@
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nonnull;
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nullable;
+ import org.nsider.chatgames.menus.Menus;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.messages.Msg;
+ 
+ public abstract class GlobalSession {
+@@ -18,7 +18,7 @@
+    protected final GlobalGameConfig.Entry entry;
+    protected final CoopProgress progress;
+    private final long startNanos = System.nanoTime();
+-   private final List<ChatGamesScheduler.Task> tasks = new ArrayList<>();
++   private final List<ScheduledTask> tasks = new ArrayList<>();
+ 
+    GlobalSession(@Nonnull ChatGames var1, @Nonnull GlobalGameManager var2, @Nonnull GlobalGameConfig.Entry var3, int var4) {
+       this.plugin = var1;
+@@ -51,18 +51,18 @@
+    @Nonnull
+    public abstract String getGoalText();
+ 
+-   final void schedule(@Nullable ChatGamesScheduler.Task var1) {
+-      if (var1 != null) {
++   final void schedule(@Nullable ScheduledTask task) {
++      if (task != null) {
+          synchronized (this.tasks) {
+-            this.tasks.add(var1);
++            this.tasks.add(task);
+          }
+       }
+    }
+ 
+    final void cancelTasks() {
+       synchronized (this.tasks) {
+-         for (ChatGamesScheduler.Task var3 : this.tasks) {
+-            ChatGamesScheduler.cancel(var3);
++         for (ScheduledTask task : this.tasks) {
++            if (task != null) task.cancel();
+          }
+ 
+          this.tasks.clear();

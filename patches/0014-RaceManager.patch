@@ -1,0 +1,107 @@
+Subject: RaceManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel, global, globalLater) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/races/RaceManager.java b/org/nsider/chatgames/races/RaceManager.java
+--- a/org/nsider/chatgames/races/RaceManager.java
++++ b/org/nsider/chatgames/races/RaceManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.races;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.io.ByteArrayOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -41,7 +42,6 @@
+ import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+ import org.nsider.chatgames.model.player.Stat;
+ import org.nsider.chatgames.progression.Activity;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.management.TimeUtils;
+ import org.nsider.chatgames.utils.messages.MessageUtils;
+ import org.nsider.chatgames.utils.messages.Msg;
+@@ -54,7 +54,7 @@
+    @Nullable
+    private volatile Race current;
+    @Nullable
+-   private ChatGamesScheduler.Task expiry;
++   private ScheduledTask expiry;
+ 
+    public RaceManager(@Nonnull ChatGames var1) {
+       this.plugin = var1;
+@@ -157,26 +157,26 @@
+       return this.start(this.prepare(var1, var2, var3));
+    }
+ 
+-   private boolean start(@Nullable Race var1) {
+-      if (var1 == null) {
++   private boolean start(@Nullable Race race) {
++      if (race == null) {
+          return false;
+       } else {
+-         GameType var2 = var1.getType();
+-         GameManager var3 = this.plugin.getGameManager();
+-         if (!var3.tryBegin()) {
++         GameType raceType = race.getType();
++         GameManager gameManager = this.plugin.getGameManager();
++         if (!gameManager.tryBegin()) {
+             return false;
+          } else {
+-            this.current = var1;
+-            ChatGamesStartEvent var4 = new ChatGamesStartEvent(var2, null);
+-            Bukkit.getPluginManager().callEvent(var4);
+-            if (var4.isCancelled()) {
++            this.current = race;
++            ChatGamesStartEvent startEvent = new ChatGamesStartEvent(raceType, null);
++            Bukkit.getPluginManager().callEvent(startEvent);
++            if (startEvent.isCancelled()) {
+                this.current = null;
+-               var3.endGame();
++               gameManager.endGame();
+                return false;
+             } else {
+-               this.announceStart(var1);
+-               this.plugin.getDiscordManager().raceStarted(var1);
+-               this.expiry = this.plugin.getScheduler().globalLater(() -> this.expire(var1), var1.getTimeLimitSeconds() * 20L);
++               this.announceStart(race);
++               this.plugin.getDiscordManager().raceStarted(race);
++               this.expiry = Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.expire(race), Math.max(1L, race.getTimeLimitSeconds() * 20L));
+                return true;
+             }
+          }
+@@ -283,18 +283,18 @@
+          : this.plugin.getGameManager().worldEnabled(var1) && this.plugin.getGameManager().gamesIsToggled(var1);
+    }
+ 
+-   public void progress(@Nonnull Race var1, @Nonnull Player var2, int var3) {
+-      if (var1.isGlobal()) {
+-         this.plugin.getGlobalGameManager().raceProgress(var1, var2, var3);
+-      } else if (var1.getProgress().add(var2.getUniqueId(), var3)) {
+-         double var4 = var1.getElapsedSeconds();
+-         this.plugin.getScheduler().global(() -> this.win(var1, var2, var4));
++   public void progress(@Nonnull Race raceType, @Nonnull Player player, int targetName) {
++      if (raceType.isGlobal()) {
++         this.plugin.getGlobalGameManager().raceProgress(raceType, player, targetName);
++      } else if (raceType.getProgress().add(player.getUniqueId(), targetName)) {
++         double progressAmount = raceType.getElapsedSeconds();
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.win(raceType, player, progressAmount));
+       }
+    }
+ 
+    private void win(Race var1, Player var2, double var3) {
+       if (this.current == var1) {
+-         ChatGamesScheduler.cancel(this.expiry);
++         if (this.expiry != null) this.expiry.cancel();
+          GameType var5 = var1.getType();
+          ChatGamesPlayer var6 = ChatGamesPlayerManager.get(var2.getUniqueId());
+          if (var6 != null) {
+@@ -378,7 +378,7 @@
+ 
+    private void end(Race var1) {
+       if (this.current == var1) {
+-         ChatGamesScheduler.cancel(this.expiry);
++         if (this.expiry != null) this.expiry.cancel();
+          this.expiry = null;
+          this.current = null;
+          this.plugin.getGameManager().endGame();

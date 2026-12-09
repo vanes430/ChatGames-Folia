@@ -1,0 +1,77 @@
+Subject: QuestionStream: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global, globalLater) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/globalgames/QuestionStream.java b/org/nsider/chatgames/globalgames/QuestionStream.java
+--- a/org/nsider/chatgames/globalgames/QuestionStream.java
++++ b/org/nsider/chatgames/globalgames/QuestionStream.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.globalgames;
+ 
++import org.bukkit.Bukkit;
+ import java.util.HashSet;
+ import java.util.Set;
+ import java.util.UUID;
+@@ -70,30 +71,30 @@
+ 
+    private void nextQuestion() {
+       if (!this.progress.isOver()) {
+-         Game var1 = this.question;
+-         if (var1 != null) {
+-            for (PlayerResult var3 : var1.getResultsByPlace()) {
+-               this.playing.add(var3.getUuid());
++         Game previousGame = this.question;
++         if (previousGame != null) {
++            for (PlayerResult result : previousGame.getResultsByPlace()) {
++               this.playing.add(result.getUuid());
+             }
+          }
+ 
+-         Round var5 = this.first;
++         Round round = this.first;
+          this.first = null;
+ 
+-         for (int var6 = 0; var5 == null && var6 < 3; var6++) {
+-            var5 = this.plugin.getGameBuilder().generate(this.getType(), this.section, new String[0]);
++         for (int generateAttempt = 0; round == null && generateAttempt < 3; generateAttempt++) {
++            round = this.plugin.getGameBuilder().generate(this.getType(), this.section, new String[0]);
+          }
+ 
+-         if (var5 == null) {
++         if (round == null) {
+             this.plugin.getLogger().warning("The global " + this.getType().getConfigKey() + " game stopped: no new question could be generated.");
+             this.manager.fail(this);
+          } else {
+-            Game var7 = new Game(var5, this.settings);
+-            this.question = var7;
++            Game newGame = new Game(round, this.settings);
++            this.question = newGame;
+             this.number++;
+-            Msg var4 = this.fill(Msg.of(GlobalGameManager.messageList("question"))).with("%question%", this.number);
+-            this.plugin.getGameManager().getAnnouncer().announceQuestion(var5, this.settings, var4);
+-            this.schedule(this.plugin.getScheduler().globalLater(() -> this.timeUp(var7), this.entry.getQuestionSeconds() * 20L));
++            Msg questionMessage = this.fill(Msg.of(GlobalGameManager.messageList("question"))).with("%question%", this.number);
++            this.plugin.getGameManager().getAnnouncer().announceQuestion(round, this.settings, questionMessage);
++            this.schedule(Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.timeUp(newGame), Math.max(1L, this.entry.getQuestionSeconds() * 20L)));
+          }
+       }
+    }
+@@ -112,7 +113,7 @@
+ 
+    private void filled(Game var1) {
+       if (this.question == var1 && var1.finish()) {
+-         this.schedule(this.plugin.getScheduler().globalLater(this::nextQuestion, 30L));
++         this.schedule(Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.nextQuestion(), Math.max(1L, 30L)));
+       }
+    }
+ 
+@@ -188,7 +189,7 @@
+                GameSoundManager.playGameSound(var1, "win");
+             }
+ 
+-            this.plugin.getScheduler().global(() -> {
++            Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
+                if (var2.isFull() || this.everyoneAnswered(var2)) {
+                   this.filled(var2);
+                }

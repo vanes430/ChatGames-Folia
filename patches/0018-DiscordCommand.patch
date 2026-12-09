@@ -1,0 +1,103 @@
+Subject: DiscordCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/DiscordCommand.java b/org/nsider/chatgames/commands/sub/DiscordCommand.java
+--- a/org/nsider/chatgames/commands/sub/DiscordCommand.java
++++ b/org/nsider/chatgames/commands/sub/DiscordCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Collections;
+@@ -25,42 +26,58 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      String var3 = var2.length > 0 ? var2[0].toLowerCase(Locale.ROOT) : "";
+-      DiscordManager var4 = this.plugin.getDiscordManager();
+-      if (var3.equals("leaderboard")) {
+-         this.plugin
+-            .getScheduler()
+-            .onGlobal(
+-               () -> CommandSupport.send(
+-                  var1, var4.postLeaderboard() ? MessageKey.DISCORD_LEADERBOARD_POSTED : MessageKey.DISCORD_NO_CHANNEL, "%section%", "leaderboard"
+-               )
+-            );
+-      } else if (var3.equals("test") && var2.length >= 2) {
+-         String var5 = var2[1].toLowerCase(Locale.ROOT);
+-         List var6 = var5.equals("all") ? DiscordManager.MESSAGES : Collections.singletonList(var5);
+-         Player var7 = var1 instanceof Player ? (Player)var1 : null;
+-         this.plugin.getScheduler().onGlobal(() -> {
+-            int var4x = 0;
+-
+-            for (String var6x : var6) {
+-               DiscordManager.TestResult var7x = var4.test(var6x, var7);
+-               if (var7x == DiscordManager.TestResult.SENT) {
+-                  var4x++;
+-               } else if (var6.size() <= 1 || var7x != DiscordManager.TestResult.NO_CHANNEL) {
+-                  report(var1, var7x, var6x);
+-                  if (var7x == DiscordManager.TestResult.DISABLED) {
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      String subCommand = arguments.length > 0 ? arguments[0].toLowerCase(Locale.ROOT) : "";
++      DiscordManager discordManager = this.plugin.getDiscordManager();
++      if (subCommand.equals("leaderboard")) {
++         if (Bukkit.isGlobalTickThread()) { CommandSupport.send(
++                  sender, discordManager.postLeaderboard() ? MessageKey.DISCORD_LEADERBOARD_POSTED : MessageKey.DISCORD_NO_CHANNEL, "%section%", "leaderboard"
++               ); } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> CommandSupport.send(
++                  sender, discordManager.postLeaderboard() ? MessageKey.DISCORD_LEADERBOARD_POSTED : MessageKey.DISCORD_NO_CHANNEL, "%section%", "leaderboard"
++               )); }
++      } else if (subCommand.equals("test") && arguments.length >= 2) {
++         String messageName = arguments[1].toLowerCase(Locale.ROOT);
++         List<String> messagesToTest = messageName.equals("all") ? DiscordManager.MESSAGES : Collections.singletonList(messageName);
++         Player player = sender instanceof Player ? (Player)sender : null;
++         if (Bukkit.isGlobalTickThread()) { 
++            int sentCount = 0;
++
++            for (String messageId : messagesToTest) {
++               DiscordManager.TestResult testResult = discordManager.test(messageId, player);
++               if (testResult == DiscordManager.TestResult.SENT) {
++                  sentCount++;
++               } else if (messagesToTest.size() <= 1 || testResult != DiscordManager.TestResult.NO_CHANNEL) {
++                  report(sender, testResult, messageId);
++                  if (testResult == DiscordManager.TestResult.DISABLED) {
+                      return;
+                   }
+                }
+             }
+ 
+-            if (var4x > 0) {
+-               CommandSupport.send(var1, MessageKey.DISCORD_TEST_SENT, "%amount%", String.valueOf(var4x));
++            if (sentCount > 0) {
++               CommandSupport.send(sender, MessageKey.DISCORD_TEST_SENT, "%amount%", String.valueOf(sentCount));
+             }
+-         });
++          } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++            int sentCount = 0;
++
++            for (String messageId : messagesToTest) {
++               DiscordManager.TestResult testResult = discordManager.test(messageId, player);
++               if (testResult == DiscordManager.TestResult.SENT) {
++                  sentCount++;
++               } else if (messagesToTest.size() <= 1 || testResult != DiscordManager.TestResult.NO_CHANNEL) {
++                  report(sender, testResult, messageId);
++                  if (testResult == DiscordManager.TestResult.DISABLED) {
++                     return;
++                  }
++               }
++            }
++
++            if (sentCount > 0) {
++               CommandSupport.send(sender, MessageKey.DISCORD_TEST_SENT, "%amount%", String.valueOf(sentCount));
++            }
++         }); }
+       } else {
+-         CommandSupport.usage(var1, "/chatgames discord <test <message|all>|leaderboard>");
++         CommandSupport.usage(sender, "/chatgames discord <test <message|all>|leaderboard>");
+       }
+    }
+ 

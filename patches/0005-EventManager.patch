@@ -1,0 +1,390 @@
+Subject: EventManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel, globalLater, globalTimer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/gameevents/EventManager.java b/org/nsider/chatgames/gameevents/EventManager.java
+--- a/org/nsider/chatgames/gameevents/EventManager.java
++++ b/org/nsider/chatgames/gameevents/EventManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.gameevents;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.time.ZoneId;
+ import java.time.ZonedDateTime;
+ import java.util.ArrayList;
+@@ -27,7 +28,6 @@
+ import org.nsider.chatgames.menus.Menus;
+ import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+ import org.nsider.chatgames.progression.Activity;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.messages.Msg;
+ 
+ public final class EventManager implements Listener {
+@@ -39,7 +39,7 @@
+    @Nullable
+    private volatile EventManager.Run run;
+    @Nullable
+-   private ChatGamesScheduler.Task checker;
++   private ScheduledTask checker;
+    private ZonedDateTime lastCheck;
+ 
+    public EventManager(@Nonnull ChatGames var1) {
+@@ -49,18 +49,18 @@
+ 
+    public void load() {
+       this.config = EventConfig.load(ConfigManager.getEvents(), var1 -> this.plugin.getLogger().warning("events.yml: " + var1));
+-      ChatGamesScheduler.cancel(this.checker);
++      if (this.checker != null) this.checker.cancel();
+       this.lastCheck = ZonedDateTime.now(this.zone());
+-      this.checker = this.plugin.getScheduler().globalTimer(this::checkSchedules, 600L, 600L);
++      this.checker = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> this.checkSchedules(), Math.max(1L, 600L), Math.max(1L, 600L));
+    }
+ 
+    public void shutdown() {
+-      ChatGamesScheduler.cancel(this.checker);
++      if (this.checker != null) this.checker.cancel();
+       this.checker = null;
+-      EventManager.Run var1 = this.run;
++      EventManager.Run runningEvent = this.run;
+       this.run = null;
+-      if (var1 != null) {
+-         ChatGamesScheduler.cancel(var1.pending);
++      if (runningEvent != null) {
++         if (runningEvent.pending != null) runningEvent.pending.cancel();
+       }
+    }
+ 
+@@ -84,9 +84,9 @@
+    }
+ 
+    @Nonnull
+-   public EventManager.StartResult start(@Nonnull String var1, boolean var2) {
+-      EventDefinition var3 = this.config.get(var1);
+-      if (var3 == null) {
++   public EventManager.StartResult start(@Nonnull String eventId, boolean requireMinimumPlayers) {
++      EventDefinition definition = this.config.get(eventId);
++      if (definition == null) {
+          return EventManager.StartResult.UNKNOWN;
+       }
+ 
+@@ -94,39 +94,39 @@
+          return EventManager.StartResult.ALREADY_RUNNING;
+       }
+ 
+-      if (var2 && this.plugin.getGameManager().getGamePlayerManager().getOnlinePlayers() < var3.getMinimumPlayers()) {
++      if (requireMinimumPlayers && this.plugin.getGameManager().getGamePlayerManager().getOnlinePlayers() < definition.getMinimumPlayers()) {
+          return EventManager.StartResult.NOT_ENOUGH_PLAYERS;
+       }
+ 
+-      ChatGamesEventStartEvent var4 = new ChatGamesEventStartEvent(var3.getId(), var3.getName(), var2);
+-      Bukkit.getPluginManager().callEvent(var4);
+-      if (var4.isCancelled()) {
++      ChatGamesEventStartEvent startEvent = new ChatGamesEventStartEvent(definition.getId(), definition.getName(), requireMinimumPlayers);
++      Bukkit.getPluginManager().callEvent(startEvent);
++      if (startEvent.isCancelled()) {
+          return EventManager.StartResult.CANCELLED;
+       }
+ 
+-      EventManager.Run var5 = new EventManager.Run(var3);
+-      this.run = var5;
+-      this.broadcast(Msg.of(messages("start")), var5);
+-      this.scheduleStep(var5, var3.getPauseSeconds());
++      EventManager.Run newRun = new EventManager.Run(definition);
++      this.run = newRun;
++      this.broadcast(Msg.of(messages("start")), newRun);
++      this.scheduleStep(newRun, definition.getPauseSeconds());
+       return EventManager.StartResult.STARTED;
+    }
+ 
+    @Nullable
+    public EventDefinition stop() {
+-      EventManager.Run var1 = this.run;
+-      if (var1 == null) {
++      EventManager.Run runningEvent = this.run;
++      if (runningEvent == null) {
+          return null;
+       }
+ 
+       this.run = null;
+-      ChatGamesScheduler.cancel(var1.pending);
+-      if (var1.awaiting) {
++      if (runningEvent.pending != null) runningEvent.pending.cancel();
++      if (runningEvent.awaiting) {
+          this.plugin.getGameManager().stopCurrent();
+       }
+ 
+-      this.broadcast(Msg.of(messages("stopped")), var1);
+-      Bukkit.getPluginManager().callEvent(new ChatGamesEventEndEvent(var1.definition.getId(), var1.definition.getName(), Collections.emptyList(), true));
+-      return var1.definition;
++      this.broadcast(Msg.of(messages("stopped")), runningEvent);
++      Bukkit.getPluginManager().callEvent(new ChatGamesEventEndEvent(runningEvent.definition.getId(), runningEvent.definition.getName(), Collections.emptyList(), true));
++      return runningEvent.definition;
+    }
+ 
+    private void checkSchedules() {
+@@ -149,60 +149,60 @@
+       }
+    }
+ 
+-   private void scheduleStep(EventManager.Run var1, int var2) {
+-      var1.pending = this.plugin.getScheduler().globalLater(() -> this.runStep(var1, 0), Math.max(1, var2) * 20L);
++   private void scheduleStep(EventManager.Run run, int delaySeconds) {
++      run.pending = Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.runStep(run, 0), Math.max(1L, Math.max(1, delaySeconds) * 20L));
+    }
+ 
+-   private void runStep(EventManager.Run var1, int var2) {
+-      if (this.run == var1) {
+-         EventStep var3 = var1.definition.getSteps().get(var1.step);
++   private void runStep(EventManager.Run run, int waitAttempt) {
++      if (this.run == run) {
++         EventStep step = run.definition.getSteps().get(run.step);
+          if (this.plugin.isInGame()) {
+-            if (var2 == 0) {
+-               this.broadcast(Msg.of(messages("waiting")).with("%game%", Menus.gameName(var3.getType())), var1);
++            if (waitAttempt == 0) {
++               this.broadcast(Msg.of(messages("waiting")).with("%game%", Menus.gameName(step.getType())), run);
+             }
+ 
+-            if (var2 < 300) {
+-               var1.pending = this.plugin.getScheduler().globalLater(() -> this.runStep(var1, var2 + 1), 40L);
++            if (waitAttempt < 300) {
++               run.pending = Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.runStep(run, waitAttempt + 1), Math.max(1L, 40L));
+             } else {
+                this.plugin
+                   .getLogger()
+                   .warning(
+                      "Event "
+-                        + var1.definition.getId()
++                        + run.definition.getId()
+                         + ": skipped game "
+-                        + (var1.step + 1)
++                        + (run.step + 1)
+                         + " ("
+-                        + var3.getType().getConfigKey()
++                        + step.getType().getConfigKey()
+                         + ") because another game kept running."
+                   );
+-               this.advance(var1);
++               this.advance(run);
+             }
+          } else {
+-            this.broadcast(Msg.of(messages("step")).with("%game%", Menus.gameName(var3.getType())), var1);
+-            var1.awaiting = true;
++            this.broadcast(Msg.of(messages("step")).with("%game%", Menus.gameName(step.getType())), run);
++            run.awaiting = true;
+ 
+-            boolean var4;
++            boolean started;
+             try {
+-               var4 = this.plugin.getGameManager().startGame(var3.getType(), var3.toOptions(this.plugin.getGlobalGameManager().getConfig()), var3.getArgs());
+-            } catch (RuntimeException var6) {
+-               this.plugin.getLogger().log(Level.SEVERE, "Event " + var1.definition.getId() + ": game " + (var1.step + 1) + " failed to start", var6);
+-               var4 = false;
++               started = this.plugin.getGameManager().startGame(step.getType(), step.toOptions(this.plugin.getGlobalGameManager().getConfig()), step.getArgs());
++            } catch (RuntimeException startException) {
++               this.plugin.getLogger().log(Level.SEVERE, "Event " + run.definition.getId() + ": game " + (run.step + 1) + " failed to start", startException);
++               started = false;
+             }
+ 
+-            if (!var4) {
+-               var1.awaiting = false;
++            if (!started) {
++               run.awaiting = false;
+                this.plugin
+                   .getLogger()
+                   .warning(
+                      "Event "
+-                        + var1.definition.getId()
++                        + run.definition.getId()
+                         + ": game "
+-                        + (var1.step + 1)
++                        + (run.step + 1)
+                         + " ("
+-                        + var3.getType().getConfigKey()
++                        + step.getType().getConfigKey()
+                         + ") couldn't start; skipped. Check its args and settings."
+                   );
+-               this.advance(var1);
++               this.advance(run);
+             }
+          }
+       }
+@@ -247,89 +247,89 @@
+       }
+    }
+ 
+-   private void score(EventManager.Run var1, List<UUID> var2) {
+-      Map var3 = var1.scores.addStep(var2, var1.definition.getPlacePoints(), var1.definition.getParticipationPoints());
++   private void score(EventManager.Run run, List<UUID> playerIds) {
++      Map<UUID, Integer> stepPoints = run.scores.addStep(playerIds, run.definition.getPlacePoints(), run.definition.getParticipationPoints());
+ 
+-      for (Entry var5 : var3.entrySet()) {
+-         Player var6 = Bukkit.getPlayer((UUID)var5.getKey());
+-         if (var6 != null) {
++      for (Entry<UUID, Integer> pointsEntry : stepPoints.entrySet()) {
++         Player player = Bukkit.getPlayer((UUID)pointsEntry.getKey());
++         if (player != null) {
+             Msg.of(message("step_points"))
+-               .with("%points%", var5.getValue())
+-               .with("%total%", var1.scores.points((UUID)var5.getKey()))
+-               .with("%event%", var1.definition.getName())
+-               .send(var6);
++               .with("%points%", pointsEntry.getValue())
++               .with("%total%", run.scores.points((UUID)pointsEntry.getKey()))
++               .with("%event%", run.definition.getName())
++               .send(player);
+          }
+       }
+ 
+-      this.advance(var1);
++      this.advance(run);
+    }
+ 
+-   private void advance(EventManager.Run var1) {
+-      var1.step++;
+-      if (var1.step < var1.definition.getSteps().size()) {
+-         this.scheduleStep(var1, var1.definition.getPauseSeconds());
++   private void advance(EventManager.Run run) {
++      run.step++;
++      if (run.step < run.definition.getSteps().size()) {
++         this.scheduleStep(run, run.definition.getPauseSeconds());
+       } else {
+-         var1.step--;
+-         var1.pending = this.plugin.getScheduler().globalLater(() -> this.finish(var1), 60L);
++         run.step--;
++         run.pending = Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.finish(run), Math.max(1L, 60L));
+       }
+    }
+ 
+-   private void finish(EventManager.Run var1) {
+-      if (this.run == var1) {
++   private void finish(EventManager.Run run) {
++      if (this.run == run) {
+          this.run = null;
+-         EventDefinition var2 = var1.definition;
+-         List var3 = var1.scores.ranking();
+-         String var4 = ConfigManager.getMessagesConfig().getString("no_winner_placeholder", "---");
+-         Msg var5 = Msg.of(messages(var3.isEmpty() ? "nobody" : "end")).with("%count%", var3.size());
+-
+-         for (int var6 = 1; var6 <= 3; var6++) {
+-            EventScores.Standing var7 = var6 <= var3.size() ? (EventScores.Standing)var3.get(var6 - 1) : null;
+-            String var8 = var7 == null ? null : nameOf(var7.getUuid());
+-            var5.with("%winner_" + var6 + "%", var8 != null ? var8 : var4)
+-               .with("%points_" + var6 + "%", var7 != null ? String.valueOf(var7.getPoints()) : var4);
++         EventDefinition definition = run.definition;
++         List<EventScores.Standing> standings = run.scores.ranking();
++         String noWinnerPlaceholder = ConfigManager.getMessagesConfig().getString("no_winner_placeholder", "---");
++         Msg endMessage = Msg.of(messages(standings.isEmpty() ? "nobody" : "end")).with("%count%", standings.size());
++
++         for (int place = 1; place <= 3; place++) {
++            EventScores.Standing standing = place <= standings.size() ? (EventScores.Standing)standings.get(place - 1) : null;
++            String winnerName = standing == null ? null : nameOf(standing.getUuid());
++            endMessage.with("%winner_" + place + "%", winnerName != null ? winnerName : noWinnerPlaceholder)
++               .with("%points_" + place + "%", standing != null ? String.valueOf(standing.getPoints()) : noWinnerPlaceholder);
+          }
+ 
+-         this.broadcast(var5, var1);
++         this.broadcast(endMessage, run);
+ 
+-         for (EventScores.Standing var13 : var3) {
+-            int var15 = var13.getPoints();
+-            int var9 = var13.getPlace();
+-            ChatGamesPlayerManager.modify(var13.getUuid(), var3x -> {
+-               var3x.incrementStat(stat(var2, "played"), 1L);
+-               var3x.incrementStat(stat(var2, "points"), var15);
+-               if (var9 == 1) {
+-                  var3x.incrementStat(stat(var2, "wins"), 1L);
++         for (EventScores.Standing standing : standings) {
++            int points = standing.getPoints();
++            int place = standing.getPlace();
++            ChatGamesPlayerManager.modify(standing.getUuid(), chatPlayer -> {
++               chatPlayer.incrementStat(stat(definition, "played"), 1L);
++               chatPlayer.incrementStat(stat(definition, "points"), points);
++               if (place == 1) {
++                  chatPlayer.incrementStat(stat(definition, "wins"), 1L);
+                }
+ 
+-               if (var15 > var3x.getStat(stat(var2, "best"))) {
+-                  var3x.setStat(stat(var2, "best"), var15);
++               if (points > chatPlayer.getStat(stat(definition, "best"))) {
++                  chatPlayer.setStat(stat(definition, "best"), points);
+                }
+ 
+-               var3x.incrementStat("events_played", 1L);
+-               if (var9 == 1) {
+-                  var3x.incrementStat("event_wins", 1L);
++               chatPlayer.incrementStat("events_played", 1L);
++               if (place == 1) {
++                  chatPlayer.incrementStat("event_wins", 1L);
+                }
+ 
+-               long var4x = var3x.getStat("event_best_place");
+-               if (var4x == 0L || var9 < var4x) {
+-                  var3x.setStat("event_best_place", var9);
++               long bestPlace = chatPlayer.getStat("event_best_place");
++               if (bestPlace == 0L || place < bestPlace) {
++                  chatPlayer.setStat("event_best_place", place);
+                }
+             });
+-            Player var10 = Bukkit.getPlayer(var13.getUuid());
+-            if (var10 != null) {
+-               Msg.of(message("result")).with("%place%", var9).with("%points%", var15).with("%count%", var3.size()).with("%event%", var2.getName()).send(var10);
+-               this.plugin.getGameUtils().giveLineRewards("event " + var2.getId() + " place " + var9, var10, var2.rewardsFor(var9));
+-               this.plugin.getProgressionManager().record(var10, Activity.event());
++            Player player = Bukkit.getPlayer(standing.getUuid());
++            if (player != null) {
++               Msg.of(message("result")).with("%place%", place).with("%points%", points).with("%count%", standings.size()).with("%event%", definition.getName()).send(player);
++               this.plugin.getGameUtils().giveLineRewards("event " + definition.getId() + " place " + place, player, definition.rewardsFor(place));
++               this.plugin.getProgressionManager().record(player, Activity.event());
+             }
+          }
+ 
+-         ArrayList var12 = new ArrayList();
++         ArrayList endStandings = new ArrayList();
+ 
+-         for (EventScores.Standing var16 : var3) {
+-            var12.add(new ChatGamesEventEndEvent.Standing(var16.getUuid(), var16.getPoints(), var16.getPlace()));
++         for (EventScores.Standing rankedStanding : standings) {
++            endStandings.add(new ChatGamesEventEndEvent.Standing(rankedStanding.getUuid(), rankedStanding.getPoints(), rankedStanding.getPlace()));
+          }
+ 
+-         Bukkit.getPluginManager().callEvent(new ChatGamesEventEndEvent(var2.getId(), var2.getName(), var12, false));
++         Bukkit.getPluginManager().callEvent(new ChatGamesEventEndEvent(definition.getId(), definition.getName(), endStandings, false));
+       }
+    }
+ 
+@@ -344,15 +344,15 @@
+       return var1.getName();
+    }
+ 
+-   private void broadcast(Msg var1, EventManager.Run var2) {
+-      var1.with("%event%", var2.definition.getName())
+-         .with("%step%", var2.step + 1)
+-         .with("%steps%", var2.definition.getSteps().size())
+-         .with("%pause%", var2.definition.getPauseSeconds());
+-
+-      for (Player var4 : new ArrayList(Bukkit.getOnlinePlayers())) {
+-         if (this.plugin.getGameManager().worldEnabled(var4)) {
+-            var1.send(var4);
++   private void broadcast(Msg message, EventManager.Run run) {
++      message.with("%event%", run.definition.getName())
++         .with("%step%", run.step + 1)
++         .with("%steps%", run.definition.getSteps().size())
++         .with("%pause%", run.definition.getPauseSeconds());
++
++      for (Player onlinePlayer : new ArrayList<>(Bukkit.getOnlinePlayers())) {
++         if (this.plugin.getGameManager().worldEnabled(onlinePlayer)) {
++            message.send(onlinePlayer);
+          }
+       }
+    }
+@@ -372,7 +372,7 @@
+       private volatile int step;
+       private volatile boolean awaiting;
+       @Nullable
+-      private volatile ChatGamesScheduler.Task pending;
++      private volatile ScheduledTask pending;
+ 
+       Run(EventDefinition var1) {
+          this.definition = var1;

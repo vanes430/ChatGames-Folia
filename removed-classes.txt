@@ -1,0 +1,7 @@
+# Removed classes: source paths whose compiled classes are EXCLUDED from the final jar entirely.
+# build-info.sh mode "removed-files" feeds build.gradle.kts Layer-1 exclusions.
+# (none yet — the bundled FoliaLib tree stays in Layer 1 because the shaded
+# inventorymanager library references it internally; ChatGamesScheduler no
+# longer delegates to it after the direct-Folia rewrite.)
+# ChatGamesScheduler facade removed entirely: every call site now uses direct Folia scheduler calls; Task type replaced by ScheduledTask at call sites.
+org/nsider/chatgames/utils/management/ChatGamesScheduler.java

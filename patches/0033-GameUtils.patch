@@ -1,0 +1,121 @@
+Subject: GameUtils: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global, onPlayer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/games/utils/GameUtils.java b/org/nsider/chatgames/games/utils/GameUtils.java
+--- a/org/nsider/chatgames/games/utils/GameUtils.java
++++ b/org/nsider/chatgames/games/utils/GameUtils.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.games.utils;
+ 
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.List;
+@@ -19,18 +20,18 @@
+       this.plugin = var1;
+    }
+ 
+-   public void giveRewards(String var1, Player var2, int var3) {
+-      if (var2 != null) {
+-         this.plugin.getScheduler().global(() -> this.processRewards(this.plugin.getRewardManager().chatGameRewards(var1, var2, var3), var2));
++   public void giveRewards(String source, Player player, int amount) {
++      if (player != null) {
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.processRewards(this.plugin.getRewardManager().chatGameRewards(source, player, amount), player));
+       }
+    }
+ 
+-   public void giveRaceRewards(String var1, Player var2, List<String> var3) {
+-      this.plugin.getScheduler().global(() -> this.processRewards(this.plugin.getRewardManager().raceRewards(var1, var2, var3), var2));
++   public void giveRaceRewards(String source, Player player, List<String> rewardCommands) {
++      Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.processRewards(this.plugin.getRewardManager().raceRewards(source, player, rewardCommands), player));
+    }
+ 
+    public void giveGlobalRewards(GameType var1, Player var2, List<String> var3, int var4) {
+-      this.plugin.getScheduler().global(() -> {
++      Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
+          ArrayList var5 = new ArrayList();
+ 
+          for (String var7 : this.plugin.getRewardManager().globalRewards(var1, var2, var3)) {
+@@ -41,9 +42,9 @@
+       });
+    }
+ 
+-   public void giveLineRewards(String var1, Player var2, List<String> var3) {
+-      if (!var3.isEmpty()) {
+-         this.plugin.getScheduler().global(() -> this.processRewards(this.plugin.getRewardManager().lineRewards(var1, var2, var3), var2));
++   public void giveLineRewards(String source, Player player, List<String> rewardCommands) {
++      if (!rewardCommands.isEmpty()) {
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.processRewards(this.plugin.getRewardManager().lineRewards(source, player, rewardCommands), player));
+       }
+    }
+ 
+@@ -66,35 +67,47 @@
+       return var1.length >= 4 && var1[1].equalsIgnoreCase("give");
+    }
+ 
+-   private void giveItemReward(Player var1, String[] var2) {
+-      Optional var3 = XMaterial.matchXMaterial(var2[3]);
+-      ItemStack var4 = var3.isPresent() ? ((XMaterial)var3.get()).parseItem() : null;
+-      if (var4 == null) {
+-         this.plugin.getLogger().warning("Unknown item in a reward: " + var2[3]);
++   private void giveItemReward(Player player, String[] rewardParts) {
++      Optional materialMatch = XMaterial.matchXMaterial(rewardParts[3]);
++      ItemStack rewardItem = materialMatch.isPresent() ? ((XMaterial)materialMatch.get()).parseItem() : null;
++      if (rewardItem == null) {
++         this.plugin.getLogger().warning("Unknown item in a reward: " + rewardParts[3]);
+       } else {
+-         int var5 = 1;
+-         if (var2.length > 4) {
++         int amount = 1;
++         if (rewardParts.length > 4) {
+             try {
+-               var5 = Math.max(1, Integer.parseInt(var2[4]));
+-            } catch (NumberFormatException var7) {
+-               this.plugin.getLogger().warning("Invalid amount in a reward: " + var2[4]);
++               amount = Math.max(1, Integer.parseInt(rewardParts[4]));
++            } catch (NumberFormatException ignoredNumberFormat) {
++               this.plugin.getLogger().warning("Invalid amount in a reward: " + rewardParts[4]);
+             }
+          }
+ 
+-         var4.setAmount(var5);
+-         this.plugin.getScheduler().onPlayer(var1, () -> {
+-            HashMap var2x = var1.getInventory().addItem(new ItemStack[]{var4});
+-            if (!var2x.isEmpty()) {
+-               for (ItemStack var4x : var2x.values()) {
+-                  var1.getWorld().dropItemNaturally(var1.getLocation(), var4x);
++         rewardItem.setAmount(amount);
++         if (Bukkit.isOwnedByCurrentRegion(player)) { 
++            HashMap<Integer, ItemStack> remainingItems = player.getInventory().addItem(new ItemStack[]{rewardItem});
++            if (!remainingItems.isEmpty()) {
++               for (ItemStack remainingItem : remainingItems.values()) {
++                  player.getWorld().dropItemNaturally(player.getLocation(), remainingItem);
+                }
+ 
+-               String var5x = ConfigManager.getMessagesConfig().getString("inventory_full");
+-               if (var5x != null) {
+-                  MessageUtils.sendMessage(var1, var5x);
++               String inventoryFullMessage = ConfigManager.getMessagesConfig().getString("inventory_full");
++               if (inventoryFullMessage != null) {
++                  MessageUtils.sendMessage(player, inventoryFullMessage);
+                }
+             }
+-         });
++          } else { player.getScheduler().run(this.plugin, task -> {
++            HashMap<Integer, ItemStack> remainingItems = player.getInventory().addItem(new ItemStack[]{rewardItem});
++            if (!remainingItems.isEmpty()) {
++               for (ItemStack remainingItem : remainingItems.values()) {
++                  player.getWorld().dropItemNaturally(player.getLocation(), remainingItem);
++               }
++
++               String inventoryFullMessage = ConfigManager.getMessagesConfig().getString("inventory_full");
++               if (inventoryFullMessage != null) {
++                  MessageUtils.sendMessage(player, inventoryFullMessage);
++               }
++            }
++         }, null); }
+       }
+    }
+ }

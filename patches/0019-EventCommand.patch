@@ -1,0 +1,157 @@
+Subject: EventCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/EventCommand.java b/org/nsider/chatgames/commands/sub/EventCommand.java
+--- a/org/nsider/chatgames/commands/sub/EventCommand.java
++++ b/org/nsider/chatgames/commands/sub/EventCommand.java
+@@ -41,42 +41,48 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      String var3 = var2.length == 0 ? "list" : var2[0].toLowerCase(Locale.ROOT);
+-      switch (var3) {
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      String subCommand = arguments.length == 0 ? "list" : arguments[0].toLowerCase(Locale.ROOT);
++      switch (subCommand) {
+          case "list":
+-            this.list(var1);
++            this.list(sender);
+             return;
+          case "top":
+-            if (var2.length != 2) {
+-               CommandSupport.usage(var1, "/chatgames event top <event>");
++            if (arguments.length != 2) {
++               CommandSupport.usage(sender, "/chatgames event top <event>");
+                return;
+             }
+ 
+-            this.top(var1, var2[1]);
++            this.top(sender, arguments[1]);
+             return;
+          case "start":
+          case "stop":
+-            if (!var1.hasPermission(PermissionKey.EVENT_MANAGE.getPermission())) {
+-               CommandSupport.send(var1, MessageKey.NOT_ENOUGH_PERMISSIONS);
++            if (!sender.hasPermission(PermissionKey.EVENT_MANAGE.getPermission())) {
++               CommandSupport.send(sender, MessageKey.NOT_ENOUGH_PERMISSIONS);
+                return;
+             } else {
+-               if (var3.equals("start") && var2.length != 2) {
+-                  CommandSupport.usage(var1, "/chatgames event start <event>");
++               if (subCommand.equals("start") && arguments.length != 2) {
++                  CommandSupport.usage(sender, "/chatgames event start <event>");
+                   return;
+                }
+ 
+-               this.plugin.getScheduler().onGlobal(() -> {
+-                  if (var3.equals("start")) {
+-                     this.start(var1, var2[1]);
++               if (Bukkit.isGlobalTickThread()) { 
++                  if (subCommand.equals("start")) {
++                     this.start(sender, arguments[1]);
+                   } else {
+-                     this.stop(var1);
++                     this.stop(sender);
+                   }
+-               });
++                } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++                  if (subCommand.equals("start")) {
++                     this.start(sender, arguments[1]);
++                  } else {
++                     this.stop(sender);
++                  }
++               }); }
+                return;
+             }
+          default:
+-            CommandSupport.usage(var1, "/chatgames event [list|top <event>|start <event>|stop]");
++            CommandSupport.usage(sender, "/chatgames event [list|top <event>|start <event>|stop]");
+       }
+    }
+ 
+@@ -126,44 +132,59 @@
+       return var2 == null ? CommandSupport.message(MessageKey.EVENTS_NOT_SCHEDULED) : NEXT.format(var2);
+    }
+ 
+-   private void top(CommandSender var1, String var2) {
+-      EventDefinition var3 = this.find(var1, var2);
+-      if (var3 != null) {
++   private void top(CommandSender sender, String eventId) {
++      EventDefinition definition = this.find(sender, eventId);
++      if (definition != null) {
+          ChatGamesPlayerManager.topStat(
+-            EventManager.stat(var3, "points"),
++            EventManager.stat(definition, "points"),
+             10,
+-            var3x -> {
+-               ArrayList var4 = new ArrayList();
++            standings -> {
++               ArrayList playerNames = new ArrayList();
+ 
+-               for (Entry var6 : var3x) {
+-                  OfflinePlayer var7 = Bukkit.getOfflinePlayer((UUID)var6.getKey());
+-                  var4.add(var7.getName() != null ? var7.getName() : ((UUID)var6.getKey()).toString().substring(0, 8));
++               for (Entry standingEntry : standings) {
++                  OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer((UUID)standingEntry.getKey());
++                  playerNames.add(offlinePlayer.getName() != null ? offlinePlayer.getName() : ((UUID)standingEntry.getKey()).toString().substring(0, 8));
+                }
+ 
+-               this.plugin
+-                  .getScheduler()
+-                  .onGlobal(
+-                     () -> {
+-                        if (var3x.isEmpty()) {
+-                           CommandSupport.send(var1, MessageKey.EVENTS_TOP_EMPTY, "%event%", var3.getName());
++               if (Bukkit.isGlobalTickThread()) { 
++                        if (standings.isEmpty()) {
++                           CommandSupport.send(sender, MessageKey.EVENTS_TOP_EMPTY, "%event%", definition.getName());
++                        } else {
++                           CommandSupport.send(sender, MessageKey.EVENTS_TOP_HEADER, "%event%", definition.getName());
++
++                           for (int rankIndex = 0; rankIndex < standings.size(); rankIndex++) {
++                              CommandSupport.send(
++                                 sender,
++                                 MessageKey.EVENTS_TOP_ENTRY,
++                                 "%spot%",
++                                 String.valueOf(rankIndex + 1),
++                                 "%player%",
++                                 (String)playerNames.get(rankIndex),
++                                 "%points%",
++                                 String.valueOf(((Entry)standings.get(rankIndex)).getValue())
++                              );
++                           }
++                        }
++                      } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++                        if (standings.isEmpty()) {
++                           CommandSupport.send(sender, MessageKey.EVENTS_TOP_EMPTY, "%event%", definition.getName());
+                         } else {
+-                           CommandSupport.send(var1, MessageKey.EVENTS_TOP_HEADER, "%event%", var3.getName());
++                           CommandSupport.send(sender, MessageKey.EVENTS_TOP_HEADER, "%event%", definition.getName());
+ 
+-                           for (int var4x = 0; var4x < var3x.size(); var4x++) {
++                           for (int rankIndex = 0; rankIndex < standings.size(); rankIndex++) {
+                               CommandSupport.send(
+-                                 var1,
++                                 sender,
+                                  MessageKey.EVENTS_TOP_ENTRY,
+                                  "%spot%",
+-                                 String.valueOf(var4x + 1),
++                                 String.valueOf(rankIndex + 1),
+                                  "%player%",
+-                                 (String)var4.get(var4x),
++                                 (String)playerNames.get(rankIndex),
+                                  "%points%",
+-                                 String.valueOf(((Entry)var3x.get(var4x)).getValue())
++                                 String.valueOf(((Entry)standings.get(rankIndex)).getValue())
+                               );
+                            }
+                         }
+-                     }
+-                  );
++                     }); }
+             }
+          );
+       }

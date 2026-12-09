@@ -1,0 +1,58 @@
+Subject: LoginListener
+
+---
+diff --git a/org/nsider/chatgames/listeners/LoginListener.java b/org/nsider/chatgames/listeners/LoginListener.java
+--- a/org/nsider/chatgames/listeners/LoginListener.java
++++ b/org/nsider/chatgames/listeners/LoginListener.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.listeners;
+ 
++import org.bukkit.Bukkit;
+ import org.bukkit.entity.Player;
+ import org.bukkit.event.EventHandler;
+ import org.bukkit.event.Listener;
+@@ -28,27 +29,30 @@
+       }
+    }
+ 
+-   private void notifyUpdateOnce(Player var1, String var2) {
+-      long var3 = UpdateChecker.versionKey(var2);
++   private void notifyUpdateOnce(Player player, String latestVersion) {
++      long versionKeyValue = UpdateChecker.versionKey(latestVersion);
+       ChatGamesPlayerManager.runAfterSaves(
+          () -> {
+-            ChatGamesPlayer var5 = ChatGamesPlayerManager.get(var1.getUniqueId());
+-            if (var5 != null && var5.getStat("update_notice") != var3) {
+-               var5.setStat("update_notice", var3);
+-               this.plugin
+-                  .getScheduler()
+-                  .onPlayer(
+-                     var1,
+-                     () -> MessageUtils.sendMessage(
+-                        var1,
++            ChatGamesPlayer chatPlayer = ChatGamesPlayerManager.get(player.getUniqueId());
++            if (chatPlayer != null && chatPlayer.getStat("update_notice") != versionKeyValue) {
++               chatPlayer.setStat("update_notice", versionKeyValue);
++               if (Bukkit.isOwnedByCurrentRegion(player)) { MessageUtils.sendMessage(
++                        player,
+                         "&8[%prefix%&8] &fChatGames-Premium &e"
+-                           + var2
++                           + latestVersion
+                            + " &fis available on Spigot &7(you have "
+                            + this.plugin.getDescription().getVersion()
+                            + ")&f: &e"
+                            + this.plugin.getUpdateChecker().getResourceUrl()
+-                     )
+-                  );
++                     ); } else { player.getScheduler().run(this.plugin, task -> MessageUtils.sendMessage(
++                        player,
++                        "&8[%prefix%&8] &fChatGames-Premium &e"
++                           + latestVersion
++                           + " &fis available on Spigot &7(you have "
++                           + this.plugin.getDescription().getVersion()
++                           + ")&f: &e"
++                           + this.plugin.getUpdateChecker().getResourceUrl()
++                     ), null); }
+             }
+          }
+       );

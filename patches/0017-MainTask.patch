@@ -1,0 +1,131 @@
+Subject: MainTask: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel, globalLater) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/tasks/MainTask.java b/org/nsider/chatgames/tasks/MainTask.java
+--- a/org/nsider/chatgames/tasks/MainTask.java
++++ b/org/nsider/chatgames/tasks/MainTask.java
+@@ -1,5 +1,7 @@
+ package org.nsider.chatgames.tasks;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
+@@ -15,14 +17,13 @@
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nonnull;
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nullable;
+ import org.nsider.chatgames.managers.PresetManager;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ 
+ public class MainTask {
+    @Nonnull
+    private final ChatGames plugin;
+    private volatile List<GameType> enabledGames = Collections.emptyList();
+    private volatile boolean taskEnabled;
+-   private volatile ChatGamesScheduler.Task task;
++   private volatile ScheduledTask task;
+    private volatile long nextRoundAt;
+    private GameType lastGame;
+    private static final int MAX_WEIGHT = 1000000;
+@@ -33,27 +34,27 @@
+    }
+ 
+    public void enable() {
+-      ChatGamesScheduler.cancel(this.task);
++      if (this.task != null) this.task.cancel();
+       this.taskEnabled = true;
+       this.scheduleNext();
+    }
+ 
+    private void scheduleNext() {
+-      long var1 = this.plugin.getGameConfigManager().getNextGameDelay();
+-      this.nextRoundAt = System.currentTimeMillis() + var1 * 50L;
+-      this.task = this.plugin.getScheduler().globalLater(() -> {
++      long delayTicks = this.plugin.getGameConfigManager().getNextGameDelay();
++      this.nextRoundAt = System.currentTimeMillis() + delayTicks * 50L;
++      this.task = Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> {
+          if (this.taskEnabled) {
+             try {
+                this.doTask();
+-            } catch (RuntimeException var5) {
+-               this.plugin.getLogger().log(Level.SEVERE, "A game failed to start; the rotation continues with the next one.", var5);
++            } catch (RuntimeException ex) {
++               this.plugin.getLogger().log(Level.SEVERE, "A game failed to start; the rotation continues with the next one.", ex);
+             } finally {
+                if (this.taskEnabled) {
+                   this.scheduleNext();
+                }
+             }
+          }
+-      }, var1);
++      }, Math.max(1L, delayTicks));
+    }
+ 
+    public long getSecondsUntilNextGame() {
+@@ -61,7 +62,7 @@
+    }
+ 
+    public void cancel() {
+-      ChatGamesScheduler.cancel(this.task);
++      if (this.task != null) this.task.cancel();
+       this.taskEnabled = false;
+    }
+ 
+@@ -110,30 +111,30 @@
+    }
+ 
+    @Nullable
+-   static GameType pickGame(@Nonnull List<GameType> var0, @Nullable GameType var1, @Nonnull Random var2, @Nonnull ToIntFunction<GameType> var3) {
+-      ArrayList var4 = new ArrayList(var0);
+-      if (var4.size() > 1) {
+-         var4.remove(var1);
++   static GameType pickGame(@Nonnull List<GameType> gameTypes, @Nullable GameType lastGame, @Nonnull Random random, @Nonnull ToIntFunction<GameType> weightFunction) {
++      ArrayList<GameType> candidates = new ArrayList<>(gameTypes);
++      if (candidates.size() > 1) {
++         candidates.remove(lastGame);
+       }
+ 
+-      int var5 = 0;
+-      int[] var6 = new int[var4.size()];
++      int totalWeight = 0;
++      int[] weights = new int[candidates.size()];
+ 
+-      for (int var7 = 0; var7 < var4.size(); var7++) {
+-         var6[var7] = Math.min(1000000, Math.max(0, var3.applyAsInt(var4.get(var7))));
+-         var5 += var6[var7];
++      for (int firstIndex = 0; firstIndex < candidates.size(); firstIndex++) {
++         weights[firstIndex] = Math.min(1000000, Math.max(0, weightFunction.applyAsInt(candidates.get(firstIndex))));
++         totalWeight += weights[firstIndex];
+       }
+ 
+-      if (var5 <= 0) {
++      if (totalWeight <= 0) {
+          return null;
+       }
+ 
+-      int var9 = var2.nextInt(var5);
++      int randomPick = random.nextInt(totalWeight);
+ 
+-      for (int var8 = 0; var8 < var4.size(); var8++) {
+-         var9 -= var6[var8];
+-         if (var9 < 0) {
+-            return (GameType)var4.get(var8);
++      for (int secondIndex = 0; secondIndex < candidates.size(); secondIndex++) {
++         randomPick -= weights[secondIndex];
++         if (randomPick < 0) {
++            return (GameType)candidates.get(secondIndex);
+          }
+       }
+ 
+@@ -175,7 +176,7 @@
+    }
+ 
+    @Generated
+-   public ChatGamesScheduler.Task getTask() {
++   public ScheduledTask getTask() {
+       return this.task;
+    }
+ }

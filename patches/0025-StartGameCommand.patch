@@ -1,0 +1,74 @@
+Subject: StartGameCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/StartGameCommand.java b/org/nsider/chatgames/commands/sub/StartGameCommand.java
+--- a/org/nsider/chatgames/commands/sub/StartGameCommand.java
++++ b/org/nsider/chatgames/commands/sub/StartGameCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.HashMap;
+@@ -49,28 +50,42 @@
+       start(var0, var1, var2, var3, false);
+    }
+ 
+-   static void start(@Nonnull ChatGames var0, @Nonnull CommandSender var1, @Nonnull GameType var2, @Nonnull String[] var3, boolean var4) {
+-      if (var1 instanceof Player
+-         && !var0.getGameManager().worldEnabled((Player)var1)
++   static void start(@Nonnull ChatGames plugin, @Nonnull CommandSender sender, @Nonnull GameType gameType, @Nonnull String[] arguments, boolean global) {
++      if (sender instanceof Player
++         && !plugin.getGameManager().worldEnabled((Player)sender)
+          && !ConfigValue.getBoolean(ConfigPaths.ALLOW_STARTING_WHEN_DISABLED)
+-         && !var1.hasPermission(PermissionKey.START_ALL.getPermission())) {
+-         CommandSupport.send(var1, MessageKey.CANNOT_START_DISABLED);
+-      } else if (!var2.isRace() || validRaceValues(var0, var1, var2, var3)) {
+-         var0.getScheduler().onGlobal(() -> {
+-            if (var0.isInGame()) {
+-               CommandSupport.send(var1, MessageKey.GAME_ALREADY_RUNNING);
++         && !sender.hasPermission(PermissionKey.START_ALL.getPermission())) {
++         CommandSupport.send(sender, MessageKey.CANNOT_START_DISABLED);
++      } else if (!gameType.isRace() || validRaceValues(plugin, sender, gameType, arguments)) {
++         if (Bukkit.isGlobalTickThread()) { 
++            if (plugin.isInGame()) {
++               CommandSupport.send(sender, MessageKey.GAME_ALREADY_RUNNING);
+             } else {
+-               boolean var5;
++               boolean started;
+                try {
+-                  var5 = var4 ? var0.getGlobalGameManager().start(var2, var3) : var0.getGameManager().startGame(var2, var3);
+-               } catch (RuntimeException var7) {
+-                  var0.getLogger().log(Level.SEVERE, "Could not start " + var2.getConfigKey(), var7);
+-                  var5 = false;
++                  started = global ? plugin.getGlobalGameManager().start(gameType, arguments) : plugin.getGameManager().startGame(gameType, arguments);
++               } catch (RuntimeException ex) {
++                  plugin.getLogger().log(Level.SEVERE, "Could not start " + gameType.getConfigKey(), ex);
++                  started = false;
+                }
+ 
+-               CommandSupport.send(var1, var5 ? MessageKey.GAME_STARTED : MessageKey.GAME_NOT_STARTED, "%game%", Menus.gameName(var2));
++               CommandSupport.send(sender, started ? MessageKey.GAME_STARTED : MessageKey.GAME_NOT_STARTED, "%game%", Menus.gameName(gameType));
+             }
+-         });
++          } else { Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
++            if (plugin.isInGame()) {
++               CommandSupport.send(sender, MessageKey.GAME_ALREADY_RUNNING);
++            } else {
++               boolean started;
++               try {
++                  started = global ? plugin.getGlobalGameManager().start(gameType, arguments) : plugin.getGameManager().startGame(gameType, arguments);
++               } catch (RuntimeException ex) {
++                  plugin.getLogger().log(Level.SEVERE, "Could not start " + gameType.getConfigKey(), ex);
++                  started = false;
++               }
++
++               CommandSupport.send(sender, started ? MessageKey.GAME_STARTED : MessageKey.GAME_NOT_STARTED, "%game%", Menus.gameName(gameType));
++            }
++         }); }
+       }
+    }
+ 

@@ -1,0 +1,340 @@
+Subject: GlobalGameManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel, global, globalLater, globalTimer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/globalgames/GlobalGameManager.java b/org/nsider/chatgames/globalgames/GlobalGameManager.java
+--- a/org/nsider/chatgames/globalgames/GlobalGameManager.java
++++ b/org/nsider/chatgames/globalgames/GlobalGameManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.globalgames;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
+@@ -26,7 +27,6 @@
+ import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+ import org.nsider.chatgames.progression.Activity;
+ import org.nsider.chatgames.races.Race;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.messages.Msg;
+ 
+ public final class GlobalGameManager {
+@@ -34,7 +34,7 @@
+    private final ChatGames plugin;
+    private volatile GlobalGameConfig config = GlobalGameConfig.EMPTY;
+    @Nullable
+-   private ChatGamesScheduler.Task interval;
++   private ScheduledTask interval;
+    @Nullable
+    private volatile GlobalSession current;
+    @Nullable
+@@ -46,18 +46,18 @@
+    }
+ 
+    public void load() {
+-      this.config = GlobalGameConfig.load(ConfigManager.getGlobalGames(), var1x -> this.plugin.getLogger().warning("global_games.yml: " + var1x));
+-      ChatGamesScheduler.cancel(this.interval);
++      this.config = GlobalGameConfig.load(ConfigManager.getGlobalGames(), object -> this.plugin.getLogger().warning("global_games.yml: " + object));
++      if (this.interval != null) this.interval.cancel();
+       this.interval = null;
+-      int var1 = this.config.getIntervalMinutes();
+-      if (var1 > 0) {
+-         long var2 = var1 * 60L * 20L;
+-         this.interval = this.plugin.getScheduler().globalTimer(this::startRandom, var2, var2);
++      int intervalMinutes = this.config.getIntervalMinutes();
++      if (intervalMinutes > 0) {
++         long intervalTicks = intervalMinutes * 60L * 20L;
++         this.interval = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> this.startRandom(), Math.max(1L, intervalTicks), Math.max(1L, intervalTicks));
+       }
+    }
+ 
+    public void shutdown() {
+-      ChatGamesScheduler.cancel(this.interval);
++      if (this.interval != null) this.interval.cancel();
+       this.interval = null;
+       GlobalSession var1 = this.current;
+       if (var1 != null && var1.getProgress().close(CoopProgress.Outcome.STOPPED)) {
+@@ -87,72 +87,72 @@
+       return var3 != null && this.plugin.getGameManager().startGame(var1, StartOptions.global(var3), var2);
+    }
+ 
+-   public boolean begin(@Nonnull GameType var1, @Nonnull StartOptions var2, @Nonnull String... var3) {
+-      if (!GlobalGameConfig.supports(var1)) {
++   public boolean begin(@Nonnull GameType gameType, @Nonnull StartOptions options, @Nonnull String... arguments) {
++      if (!GlobalGameConfig.supports(gameType)) {
+          return false;
+       }
+ 
+-      GlobalGameConfig.Entry var4 = var2.getGlobal() != null ? var2.getGlobal() : this.config.find(var1);
+-      GlobalSession var5 = this.create(var1, var4, var2, var3);
+-      if (var5 == null) {
++      GlobalGameConfig.Entry entry = options.getGlobal() != null ? options.getGlobal() : this.config.find(gameType);
++      GlobalSession session = this.create(gameType, entry, options, arguments);
++      if (session == null) {
+          return false;
+       }
+ 
+-      GameManager var6 = this.plugin.getGameManager();
+-      if (!var6.tryBegin()) {
++      GameManager object = this.plugin.getGameManager();
++      if (!object.tryBegin()) {
+          return false;
+       }
+ 
+-      ChatGamesStartEvent var7 = new ChatGamesStartEvent(var1, "global: " + var5.getGoalText());
+-      Bukkit.getPluginManager().callEvent(var7);
+-      if (var7.isCancelled()) {
+-         var6.endGame();
++      ChatGamesStartEvent objectOther = new ChatGamesStartEvent(gameType, "global: " + session.getGoalText());
++      Bukkit.getPluginManager().callEvent(objectOther);
++      if (objectOther.isCancelled()) {
++         object.endGame();
+          return false;
+       }
+ 
+-      this.current = var5;
++      this.current = session;
+       this.bar = new ProgressBar(this.config.getBar(), this.plugin.getLogger());
+-      Msg var8 = var5.startMessage();
++      Msg objectSecond = session.startMessage();
+ 
+-      for (Player var10 : this.players()) {
+-         GameSoundManager.playGameSound(var10, "game-start");
+-         var8.send(var10);
++      for (Player player : this.players()) {
++         GameSoundManager.playGameSound(player, "game-start");
++         objectSecond.send(player);
+       }
+ 
+-      var5.begin();
+-      this.plugin.getDiscordManager().globalStarted(var5);
+-      var5.schedule(this.plugin.getScheduler().globalTimer(() -> this.tick(var5), 1L, 10L));
++      session.begin();
++      this.plugin.getDiscordManager().globalStarted(session);
++      session.schedule(Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> this.tick(session), Math.max(1L, 1L), Math.max(1L, 10L)));
+       return true;
+    }
+ 
+    @Nullable
+-   private GlobalSession create(GameType var1, GlobalGameConfig.Entry var2, StartOptions var3, String[] var4) {
+-      if (var1.isGlobalOnly()) {
+-         return CountSession.create(this.plugin, this, var2, var4);
++   private GlobalSession create(GameType gameType, GlobalGameConfig.Entry entry, StartOptions options, String[] arguments) {
++      if (gameType.isGlobalOnly()) {
++         return CountSession.create(this.plugin, this, entry, arguments);
+       }
+ 
+-      if (!var1.isRace()) {
+-         return QuestionStream.create(this.plugin, this, var2, var3, var4);
++      if (!gameType.isRace()) {
++         return QuestionStream.create(this.plugin, this, entry, options, arguments);
+       }
+ 
+-      Race var5 = this.plugin.getRaceManager().prepareGlobal(var1, var3, var4);
+-      if (var5 == null) {
++      Race object = this.plugin.getRaceManager().prepareGlobal(gameType, options, arguments);
++      if (object == null) {
+          return null;
+       }
+ 
+-      if (var4.length > 1) {
+-         var2 = var2.withGoal(var5.getAmount());
++      if (arguments.length > 1) {
++         entry = entry.withGoal(object.getAmount());
+       }
+ 
+-      return new GlobalRace(this.plugin, this, var2, var5);
++      return new GlobalRace(this.plugin, this, entry, object);
+    }
+ 
+    public void afterRegularGame() {
+-      GlobalGameConfig var1 = this.config;
++      GlobalGameConfig globalConfig = this.config;
+       if (!this.plugin.getEventManager().isRunning()
+-         && !(var1.getChanceAfterGame() <= 0.0)
+-         && !(this.plugin.getRandom().nextDouble() * 100.0 >= var1.getChanceAfterGame())) {
+-         this.plugin.getScheduler().globalLater(this::startRandom, var1.getDelaySeconds() * 20L);
++         && !(globalConfig.getChanceAfterGame() <= 0.0)
++         && !(this.plugin.getRandom().nextDouble() * 100.0 >= globalConfig.getChanceAfterGame())) {
++         Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> this.startRandom(), Math.max(1L, globalConfig.getDelaySeconds() * 20L));
+       }
+    }
+ 
+@@ -187,45 +187,45 @@
+    }
+ 
+    @Nullable
+-   CoopProgress.Step contribute(@Nonnull GlobalSession var1, @Nonnull Player var2, int var3) {
+-      if (this.current != var1) {
++   CoopProgress.Step contribute(@Nonnull GlobalSession session, @Nonnull Player player, int contributionAmount) {
++      if (this.current != session) {
+          return null;
+       }
+ 
+-      CoopProgress.Step var4 = var1.getProgress().add(var2.getUniqueId(), var3);
+-      if (var4 == null) {
++      CoopProgress.Step stepResult = session.getProgress().add(player.getUniqueId(), contributionAmount);
++      if (stepResult == null) {
+          return null;
+       }
+ 
+-      ChatGamesPlayer var5 = ChatGamesPlayerManager.get(var2.getUniqueId());
+-      if (var5 != null) {
+-         var5.incrementStat("contributions", var3);
+-      }
+-
+-      if (var4.isCompleted()) {
+-         this.plugin.getScheduler().global(() -> this.conclude(var1));
+-      } else if (var1.announcesMilestones()) {
+-         List var6 = CoopProgress.crossed(var4.getBefore(), var4.getAfter(), var1.getProgress().getGoal(), this.config.getAnnouncedPercents());
+-         if (!var6.isEmpty()) {
+-            int var7 = (Integer)var6.get(var6.size() - 1);
+-            this.plugin.getScheduler().global(() -> {
+-               if (this.current == var1) {
+-                  Msg var4x = var1.fill(Msg.of(messageList("milestone"))).with("%reached%", var7).with("%progress%", var4.getAfter());
++      ChatGamesPlayer contributor = ChatGamesPlayerManager.get(player.getUniqueId());
++      if (contributor != null) {
++         contributor.incrementStat("contributions", contributionAmount);
++      }
++
++      if (stepResult.isCompleted()) {
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.conclude(session));
++      } else if (session.announcesMilestones()) {
++         List crossedPercents = CoopProgress.crossed(stepResult.getBefore(), stepResult.getAfter(), session.getProgress().getGoal(), this.config.getAnnouncedPercents());
++         if (!crossedPercents.isEmpty()) {
++            int lastCrossedPercent = (Integer)crossedPercents.get(crossedPercents.size() - 1);
++            Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++               if (this.current == session) {
++                  Msg milestoneMessage = session.fill(Msg.of(messageList("milestone"))).with("%reached%", lastCrossedPercent).with("%progress%", stepResult.getAfter());
+ 
+-                  for (Player var6x : this.players()) {
+-                     var4x.send(var6x);
++                  for (Player onlinePlayer : this.players()) {
++                     milestoneMessage.send(onlinePlayer);
+                   }
+                }
+             });
+          }
+       }
+ 
+-      return var4;
++      return stepResult;
+    }
+ 
+-   void fail(@Nonnull GlobalSession var1) {
+-      if (var1.getProgress().close(CoopProgress.Outcome.FAILED)) {
+-         this.plugin.getScheduler().global(() -> this.conclude(var1));
++   void fail(@Nonnull GlobalSession session) {
++      if (session.getProgress().close(CoopProgress.Outcome.FAILED)) {
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.conclude(session));
+       }
+    }
+ 
+@@ -255,51 +255,51 @@
+       }
+    }
+ 
+-   private void conclude(GlobalSession var1) {
+-      if (this.current == var1) {
++   private void conclude(GlobalSession session) {
++      if (this.current == session) {
+          this.current = null;
+-         var1.cancelTasks();
+-         var1.end();
++         session.cancelTasks();
++         session.end();
+          this.hideBar();
+-         CoopProgress var2 = var1.getProgress();
+-         CoopProgress.Outcome var3 = var2.getOutcome();
+-         if (var3 == null) {
+-            var3 = CoopProgress.Outcome.STOPPED;
+-         }
+-
+-         List var4 = var2.ranking();
+-         boolean var5 = var3 == CoopProgress.Outcome.COMPLETED;
+-         if (var3 != CoopProgress.Outcome.STOPPED) {
+-            this.announceEnd(var1, var4, var5);
+-            this.payOut(var1, var4, var5);
+-         }
+-
+-         this.plugin.getDiscordManager().globalEnded(var1, var3, var4);
+-         ArrayList var6 = new ArrayList();
+-         if (var5) {
+-            double var7 = var1.getElapsedSeconds();
++         CoopProgress progress = session.getProgress();
++         CoopProgress.Outcome outcome = progress.getOutcome();
++         if (outcome == null) {
++            outcome = CoopProgress.Outcome.STOPPED;
++         }
++
++         List<CoopProgress.Contributor> contributors = progress.ranking();
++         boolean completed = outcome == CoopProgress.Outcome.COMPLETED;
++         if (outcome != CoopProgress.Outcome.STOPPED) {
++            this.announceEnd(session, contributors, completed);
++            this.payOut(session, contributors, completed);
++         }
++
++         this.plugin.getDiscordManager().globalEnded(session, outcome, contributors);
++         ArrayList results = new ArrayList();
++         if (completed) {
++            double elapsedSeconds = session.getElapsedSeconds();
+ 
+-            for (CoopProgress.Contributor var10 : var4) {
+-               var6.add(new PlayerResult(var10.getUuid(), var7, var10.getPlace()));
++            for (CoopProgress.Contributor contributor : contributors) {
++               results.add(new PlayerResult(contributor.getUuid(), elapsedSeconds, contributor.getPlace()));
+             }
+          }
+ 
+-         Bukkit.getPluginManager().callEvent(new ChatGamesEndEvent(var1.getType(), "global: " + var1.getGoalText(), var6));
+-         ArrayList var11 = new ArrayList();
++         Bukkit.getPluginManager().callEvent(new ChatGamesEndEvent(session.getType(), "global: " + session.getGoalText(), results));
++         ArrayList globalResults = new ArrayList();
+ 
+-         for (CoopProgress.Contributor var12 : var4) {
+-            var11.add(new ChatGamesGlobalEndEvent.Contributor(var12.getUuid(), var12.getAmount(), var12.getPlace()));
++         for (CoopProgress.Contributor contributorResult : contributors) {
++            globalResults.add(new ChatGamesGlobalEndEvent.Contributor(contributorResult.getUuid(), contributorResult.getAmount(), contributorResult.getPlace()));
+          }
+ 
+          Bukkit.getPluginManager()
+             .callEvent(
+                new ChatGamesGlobalEndEvent(
+-                  var1.getType(),
+-                  ChatGamesGlobalEndEvent.Outcome.valueOf(var3.name()),
+-                  var2.getProgress(),
+-                  var2.getGoal(),
+-                  var1.getEntry().getMinContribution(),
+-                  var11
++                  session.getType(),
++                  ChatGamesGlobalEndEvent.Outcome.valueOf(outcome.name()),
++                  progress.getProgress(),
++                  progress.getGoal(),
++                  session.getEntry().getMinContribution(),
++                  globalResults
+                )
+             );
+          this.plugin.getGameManager().endGame();
+@@ -391,15 +391,15 @@
+ 
+    @Nonnull
+    List<Player> players() {
+-      ArrayList var1 = new ArrayList();
++      ArrayList onlinePlayers = new ArrayList();
+ 
+-      for (Player var3 : new ArrayList(Bukkit.getOnlinePlayers())) {
+-         if (this.canPlay(var3)) {
+-            var1.add(var3);
++      for (Player onlinePlayer : new ArrayList<>(Bukkit.getOnlinePlayers())) {
++         if (this.canPlay(onlinePlayer)) {
++            onlinePlayers.add(onlinePlayer);
+          }
+       }
+ 
+-      return var1;
++      return onlinePlayers;
+    }
+ 
+    private boolean canPlay(Player var1) {

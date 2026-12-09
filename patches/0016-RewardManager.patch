@@ -1,0 +1,45 @@
+Subject: RewardManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal, onPlayer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/reward/RewardManager.java b/org/nsider/chatgames/reward/RewardManager.java
+--- a/org/nsider/chatgames/reward/RewardManager.java
++++ b/org/nsider/chatgames/reward/RewardManager.java
+@@ -73,21 +73,21 @@
+       );
+    }
+ 
+-   public void executeCommand(@Nonnull String var1, @Nonnull Player var2) {
+-      String var3 = var1.replace("%player%", var2.getName());
+-      if (var3.startsWith("[playercmd]")) {
+-         this.plugin.getScheduler().onPlayer(var2, () -> Bukkit.dispatchCommand(var2, strip(var3, "[playercmd]")));
+-      } else if (var3.startsWith("[consolecmd]")) {
+-         this.plugin.getScheduler().onGlobal(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), strip(var3, "[consolecmd]")));
+-      } else if (var3.startsWith("[playermsg]")) {
+-         var2.sendMessage(MessageUtils.color(strip(var3, "[playermsg]")));
+-      } else if (var3.startsWith("[broadcast]")) {
+-         String var4 = MessageUtils.color(strip(var3, "[broadcast]"));
+-         Bukkit.getOnlinePlayers().stream().filter(this.plugin.getGameManager()::worldEnabled).forEach(var1x -> var1x.sendMessage(var4));
+-      } else if (var3.startsWith("[player_as_op]")) {
+-         this.plugin.getScheduler().onPlayer(var2, () -> CommandUtils.executeAsOp(var2, strip(var3, "[player_as_op]")));
+-      } else if (!GameRegistry.runRewardAction(this.plugin, var2, var3)) {
+-         this.plugin.getLogger().warning("Unknown reward action (expected [consolecmd], [playercmd], ...): " + var1);
++   public void executeCommand(@Nonnull String commandTemplate, @Nonnull Player player) {
++      String resolvedCommand = commandTemplate.replace("%player%", player.getName());
++      if (resolvedCommand.startsWith("[playercmd]")) {
++         if (Bukkit.isOwnedByCurrentRegion(player)) { Bukkit.dispatchCommand(player, strip(resolvedCommand, "[playercmd]")); } else { player.getScheduler().run(this.plugin, task -> Bukkit.dispatchCommand(player, strip(resolvedCommand, "[playercmd]")), null); }
++      } else if (resolvedCommand.startsWith("[consolecmd]")) {
++         if (Bukkit.isGlobalTickThread()) { Bukkit.dispatchCommand(Bukkit.getConsoleSender(), strip(resolvedCommand, "[consolecmd]")); } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), strip(resolvedCommand, "[consolecmd]"))); }
++      } else if (resolvedCommand.startsWith("[playermsg]")) {
++         player.sendMessage(MessageUtils.color(strip(resolvedCommand, "[playermsg]")));
++      } else if (resolvedCommand.startsWith("[broadcast]")) {
++         String broadcastText = MessageUtils.color(strip(resolvedCommand, "[broadcast]"));
++         Bukkit.getOnlinePlayers().stream().filter(this.plugin.getGameManager()::worldEnabled).forEach(onlinePlayer -> onlinePlayer.sendMessage(broadcastText));
++      } else if (resolvedCommand.startsWith("[player_as_op]")) {
++         if (Bukkit.isOwnedByCurrentRegion(player)) { CommandUtils.executeAsOp(player, strip(resolvedCommand, "[player_as_op]")); } else { player.getScheduler().run(this.plugin, task -> CommandUtils.executeAsOp(player, strip(resolvedCommand, "[player_as_op]")), null); }
++      } else if (!GameRegistry.runRewardAction(this.plugin, player, resolvedCommand)) {
++         this.plugin.getLogger().warning("Unknown reward action (expected [consolecmd], [playercmd], ...): " + commandTemplate);
+       }
+    }
+ 

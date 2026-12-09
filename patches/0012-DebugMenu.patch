@@ -1,0 +1,110 @@
+Subject: DebugMenu: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (asyncLater, cancel) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/menus/DebugMenu.java b/org/nsider/chatgames/menus/DebugMenu.java
+--- a/org/nsider/chatgames/menus/DebugMenu.java
++++ b/org/nsider/chatgames/menus/DebugMenu.java
+@@ -1,5 +1,8 @@
+ package org.nsider.chatgames.menus;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
++import java.util.concurrent.TimeUnit;
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.List;
+@@ -23,7 +26,6 @@
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nullable;
+ import org.nsider.chatgames.lib.inventorymanager.menu.Menu;
+ import org.nsider.chatgames.lib.inventorymanager.menu.MenuManager;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ 
+ public final class DebugMenu implements Listener {
+    private final ChatGames plugin;
+@@ -172,31 +174,31 @@
+       }
+    }
+ 
+-   private void timeout(Player var1) {
+-      DebugMenu.Session var2 = this.sessions.get(var1.getUniqueId());
+-      if (var2 != null) {
+-         Round var3 = var2.round;
+-         int var4 = var2.settings.getTimeSeconds();
+-         Menus.message(var1, "debug-timeout-started", "%time%", String.valueOf(var4));
+-         var2.add(this.plugin.getScheduler().asyncLater(() -> {
+-            if (this.sessions.get(var1.getUniqueId()) == var2) {
+-               Menus.message(var1, "debug-timeout", "%game%", Menus.gameName(var3.getType()), "%answer%", var3.getMainAnswer());
++   private void timeout(Player player) {
++      DebugMenu.Session session = this.sessions.get(player.getUniqueId());
++      if (session != null) {
++         Round round = session.round;
++         int timeSeconds = session.settings.getTimeSeconds();
++         Menus.message(player, "debug-timeout-started", "%time%", String.valueOf(timeSeconds));
++         session.add(Bukkit.getAsyncScheduler().runDelayed(this.plugin, task -> {
++            if (this.sessions.get(player.getUniqueId()) == session) {
++               Menus.message(player, "debug-timeout", "%game%", Menus.gameName(round.getType()), "%answer%", round.getMainAnswer());
+             }
+-         }, var4 * 20L));
++         }, Math.max(1L, timeSeconds * 20L) * 50L, TimeUnit.MILLISECONDS));
+       }
+    }
+ 
+-   private void mock(Player var1, DebugMenu.Session var2, String var3, int var4) {
+-      long var5 = System.nanoTime();
+-      if (var4 <= 0) {
+-         this.report(var1, var2, var3, var5);
++   private void mock(Player player, DebugMenu.Session session, String input, int delayMillis) {
++      long startNanos = System.nanoTime();
++      if (delayMillis <= 0) {
++         this.report(player, session, input, startNanos);
+       } else {
+-         long var7 = Math.max(1L, Math.round(var4 / 50.0));
+-         var2.add(this.plugin.getScheduler().asyncLater(() -> {
+-            if (this.sessions.get(var1.getUniqueId()) == var2) {
+-               this.report(var1, var2, var3, var5);
++         long delayTicks = Math.max(1L, Math.round(delayMillis / 50.0));
++         session.add(Bukkit.getAsyncScheduler().runDelayed(this.plugin, task -> {
++            if (this.sessions.get(player.getUniqueId()) == session) {
++               this.report(player, session, input, startNanos);
+             }
+-         }, var7));
++         }, Math.max(1L, delayTicks) * 50L, TimeUnit.MILLISECONDS));
+       }
+    }
+ 
+@@ -239,23 +241,23 @@
+       final Round round;
+       final GameSettings settings;
+       final double generateMillis;
+-      private final List<ChatGamesScheduler.Task> tasks = new ArrayList<>();
++      private final List<ScheduledTask> tasks = new ArrayList<>();
+ 
+-      Session(Round var1, GameSettings var2, double var3) {
+-         this.round = var1;
+-         this.settings = var2;
+-         this.generateMillis = var3;
++      Session(Round round, GameSettings settings, double timeoutSeconds) {
++         this.round = round;
++         this.settings = settings;
++         this.generateMillis = timeoutSeconds;
+       }
+ 
+-      synchronized void add(@Nullable ChatGamesScheduler.Task var1) {
+-         if (var1 != null) {
+-            this.tasks.add(var1);
++      synchronized void add(@Nullable ScheduledTask task) {
++         if (task != null) {
++            this.tasks.add(task);
+          }
+       }
+ 
+       synchronized void cancelTasks() {
+-         for (ChatGamesScheduler.Task var2 : this.tasks) {
+-            ChatGamesScheduler.cancel(var2);
++         for (ScheduledTask task : this.tasks) {
++            if (task != null) task.cancel();
+          }
+ 
+          this.tasks.clear();

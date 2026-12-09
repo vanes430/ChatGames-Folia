@@ -1,0 +1,68 @@
+Subject: GameSoundManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onPlayer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/games/manager/GameSoundManager.java b/org/nsider/chatgames/games/manager/GameSoundManager.java
+--- a/org/nsider/chatgames/games/manager/GameSoundManager.java
++++ b/org/nsider/chatgames/games/manager/GameSoundManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.games.manager;
+ 
++import org.bukkit.Bukkit;
+ import java.util.Locale;
+ import java.util.Optional;
+ import org.bukkit.Sound;
+@@ -19,26 +20,36 @@
+       plugin = var0;
+    }
+ 
+-   public static void playGameSound(Player var0, String var1) {
+-      ChatGamesPlayer var2 = ChatGamesPlayerManager.get(var0.getUniqueId());
+-      if (var2 == null || var2.isSoundEnabled()) {
+-         String var3 = plugin.getGameConfigManager().getGameSound(var1);
+-         if (var3 != null && !var3.trim().isEmpty()) {
+-            float var4 = plugin.getGameConfigManager().getGameSoundVolume();
+-            float var5 = plugin.getGameConfigManager().getGameSoundPitch();
+-            Optional var6 = isVanilla(var3) ? XSound.of(toEnumName(var3)) : Optional.empty();
+-            Sound var7 = var6.isPresent() ? ((XSound)var6.get()).parseSound() : null;
+-            plugin.getScheduler().onPlayer(var0, () -> {
++   public static void playGameSound(Player player, String soundName) {
++      ChatGamesPlayer chatPlayer = ChatGamesPlayerManager.get(player.getUniqueId());
++      if (chatPlayer == null || chatPlayer.isSoundEnabled()) {
++         String configuredSound = plugin.getGameConfigManager().getGameSound(soundName);
++         if (configuredSound != null && !configuredSound.trim().isEmpty()) {
++            float volume = plugin.getGameConfigManager().getGameSoundVolume();
++            float pitch = plugin.getGameConfigManager().getGameSoundPitch();
++            Optional optionalSound = isVanilla(configuredSound) ? XSound.of(toEnumName(configuredSound)) : Optional.empty();
++            Sound parsedSound = optionalSound.isPresent() ? ((XSound)optionalSound.get()).parseSound() : null;
++            if (Bukkit.isOwnedByCurrentRegion(player)) { 
+                try {
+-                  if (var7 != null) {
+-                     var0.playSound(var0.getLocation(), var7, var4, var5);
++                  if (parsedSound != null) {
++                     player.playSound(player.getLocation(), parsedSound, volume, pitch);
+                   } else {
+-                     var0.playSound(var0.getLocation(), var3, var4, var5);
++                     player.playSound(player.getLocation(), configuredSound, volume, pitch);
+                   }
+-               } catch (IllegalArgumentException var7x) {
+-                  plugin.getLogger().warning("Invalid sound in config.yml GameSounds." + var1 + ": " + var3);
++               } catch (IllegalArgumentException ex) {
++                  plugin.getLogger().warning("Invalid sound in config.yml GameSounds." + soundName + ": " + configuredSound);
+                }
+-            });
++             } else { player.getScheduler().run(plugin, task -> {
++               try {
++                  if (parsedSound != null) {
++                     player.playSound(player.getLocation(), parsedSound, volume, pitch);
++                  } else {
++                     player.playSound(player.getLocation(), configuredSound, volume, pitch);
++                  }
++               } catch (IllegalArgumentException ex) {
++                  plugin.getLogger().warning("Invalid sound in config.yml GameSounds." + soundName + ": " + configuredSound);
++               }
++            }, null); }
+          }
+       }
+    }

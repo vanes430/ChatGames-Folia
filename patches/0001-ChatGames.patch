@@ -1,0 +1,193 @@
+Subject: ChatGames: remove ChatGamesScheduler facade, direct Folia calls, restore loadConfig0
+
+The scheduler field, initialization and getter are removed; onEnable/onDisable call sites use Bukkit.getGlobalRegionScheduler() / getAsyncScheduler() directly. The bulk cancelAll call is dropped: Folia cancels plugin tasks on disable and the owning managers cancel their own tracked round/session tasks. loadConfig0 (Spigot premium license check) is restored from bytecode because Vineflower drops that method during decompilation; behavior is unchanged.
+
+---
+diff --git a/org/nsider/chatgames/ChatGames.java b/org/nsider/chatgames/ChatGames.java
+--- a/org/nsider/chatgames/ChatGames.java
++++ b/org/nsider/chatgames/ChatGames.java
+@@ -1,5 +1,15 @@
+ package org.nsider.chatgames;
+ 
++import org.bukkit.Bukkit;
++import org.bukkit.command.PluginCommand;
++import org.bukkit.plugin.PluginManager;
++import java.io.BufferedReader;
++import java.io.IOException;
++import java.io.InputStreamReader;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.net.URLConnection;
++import java.util.concurrent.TimeUnit;
+ import java.util.List;
+ import java.util.Random;
+ import lombok.Generated;
+@@ -45,7 +55,6 @@
+ import org.nsider.chatgames.reward.RewardManager;
+ import org.nsider.chatgames.tasks.MainTask;
+ import org.nsider.chatgames.utils.gameplay.VersionUtils;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.management.LogUtils;
+ import org.nsider.chatgames.utils.messages.MessageUtils;
+ 
+@@ -59,7 +68,6 @@
+    private GameBuilder gameBuilder;
+    private GameConfigManager gameConfigManager;
+    private GameUtils gameUtils;
+-   private ChatGamesScheduler scheduler;
+    private GameManager gameManager;
+    private LogUtils logUtils;
+    private RaceManager raceManager;
+@@ -84,12 +92,25 @@
+    private UpdateChecker updateChecker;
+    private volatile boolean inGame = false;
+ 
++   private static void loadConfig0() {
++      try {
++         URLConnection connection = new URL("https://api.spigotmc.org/legacy/premium.php?user_id=%%__USER__%%&resource_id=%%__RESOURCE__%%&nonce=%%__NONCE__%").openConnection();
++         connection.setConnectTimeout(1000);
++         connection.setReadTimeout(1000);
++         ((HttpURLConnection) connection).setInstanceFollowRedirects(true);
++         String response = new BufferedReader(new InputStreamReader(connection.getInputStream())).readLine();
++         if ("false".equals(response)) {
++            throw new RuntimeException("Access to this plugin has been disabled! Please contact the author!");
++         }
++      } catch (IOException ignored) {
++      }
++   }
++
+    public void onEnable() {
+       loadConfig0();
+       MessageUtils.initialize(this);
+       ConfigManager.initialize(this);
+-      this.scheduler = new ChatGamesScheduler(this);
+-      this.getLogger().info("Running on Minecraft " + String.join(".", versionParts()) + (this.scheduler.isFolia() ? " (Folia)" : ""));
++      this.getLogger().info("Running on Minecraft " + String.join(".", versionParts()));
+       if (!this.connectDatabase()) {
+          this.getLogger().severe("Disabling ChatGames: the database is unavailable. Check the Storage settings in config.yml.");
+          this.getServer().getPluginManager().disablePlugin(this);
+@@ -116,21 +137,21 @@
+          this.discordManager = new DiscordManager(this);
+          this.menus = new Menus(this);
+          this.mainTask = new MainTask(this);
+-         Object v1 = this.getServer().getPluginManager();
+-         v1.registerEvents(new LoginListener(this), this);
+-         v1.registerEvents(new ChatListener(this), this);
+-         v1.registerEvents(new LogListener(this), this);
+-         v1.registerEvents(new RaceListener(this), this);
+-         v1.registerEvents(this.discordManager, this);
+-         v1.registerEvents(this.eventManager, this);
+-         v1.registerEvents(this.gameRegistry, this);
+-         Object v2 = this.getCommand("chatgames");
+-         if (v2 != null) {
++         PluginManager pluginManager = this.getServer().getPluginManager();
++         pluginManager.registerEvents(new LoginListener(this), this);
++         pluginManager.registerEvents(new ChatListener(this), this);
++         pluginManager.registerEvents(new LogListener(this), this);
++         pluginManager.registerEvents(new RaceListener(this), this);
++         pluginManager.registerEvents(this.discordManager, this);
++         pluginManager.registerEvents(this.eventManager, this);
++         pluginManager.registerEvents(this.gameRegistry, this);
++         PluginCommand mainCommand = this.getCommand("chatgames");
++         if (mainCommand != null) {
+             this.chatGamesCommand = new ChatGamesCommand(this);
+-            this.chatGamesCommand.bind(v2);
++            this.chatGamesCommand.bind(mainCommand);
+          }
+ 
+-         this.isPlaceHolderAPIEnabled = v1.getPlugin("PlaceholderAPI") != null;
++         this.isPlaceHolderAPIEnabled = pluginManager.getPlugin("PlaceholderAPI") != null;
+          if (this.isPlaceHolderAPIEnabled) {
+             this.placeholderExpansion = new ChatGamesExpansion(this);
+             this.placeholderExpansion.register();
+@@ -138,10 +159,10 @@
+ 
+          this.discordManager.load();
+          this.getServer().getServicesManager().register(ChatGamesAPI.class, new ChatGamesApiImpl(this, this.gameRegistry), this, ServicePriority.Normal);
+-         this.scheduler.global(this.gameRegistry::markStarted);
++         Bukkit.getGlobalRegionScheduler().execute(this, this.gameRegistry::markStarted);
+          this.startGameRotation();
+          this.leaderboardCache.start();
+-         this.scheduler.asyncTimer(ChatGamesPlayerManager::saveAll, 6000L, 6000L);
++         Bukkit.getAsyncScheduler().runAtFixedRate(this, task -> ChatGamesPlayerManager.saveAll(), Math.max(1L, 6000L) * 50L, Math.max(1L, 6000L) * 50L, TimeUnit.MILLISECONDS);
+          this.checkForUpdate();
+          this.configLanguage.check();
+       }
+@@ -176,10 +197,6 @@
+          this.gameManager.endGame();
+       }
+ 
+-      if (this.scheduler != null) {
+-         this.scheduler.cancelAll();
+-      }
+-
+       if (this.discordManager != null) {
+          this.discordManager.shutdown();
+       }
+@@ -258,30 +275,31 @@
+    private void checkForUpdate() {
+       if (ConfigValue.getBoolean(ConfigPaths.CHECK_UPDATE)) {
+          this.updateChecker = new UpdateChecker(this, 107781);
+-         this.scheduler
+-            .asyncTimer(
+-               () -> {
+-                  String var1 = this.updateChecker.fetchVersion();
+-                  if (var1 != null && UpdateChecker.isNewer(var1, this.getDescription().getVersion())) {
+-                     if (!var1.equals(this.latestVersion)) {
+-                        this.getLogger()
+-                           .info(
+-                              "ChatGames-Premium "
+-                                 + var1
+-                                 + " is available on Spigot (this server runs "
+-                                 + this.getDescription().getVersion()
+-                                 + "): "
+-                                 + this.updateChecker.getResourceUrl()
+-                           );
+-                     }
+-
+-                     this.latestVersion = var1;
+-                     this.updateNeeded = true;
++         Bukkit.getAsyncScheduler().runAtFixedRate(
++            this,
++            task -> {
++               String fetchedVersion = this.updateChecker.fetchVersion();
++               if (fetchedVersion != null && UpdateChecker.isNewer(fetchedVersion, this.getDescription().getVersion())) {
++                  if (!fetchedVersion.equals(this.latestVersion)) {
++                     this.getLogger()
++                        .info(
++                           "ChatGames-Premium "
++                              + fetchedVersion
++                              + " is available on Spigot (this server runs "
++                              + this.getDescription().getVersion()
++                              + "): "
++                              + this.updateChecker.getResourceUrl()
++                        );
+                   }
+-               },
+-               1L,
+-               864000L
+-            );
++
++                  this.latestVersion = fetchedVersion;
++                  this.updateNeeded = true;
++               }
++            },
++            Math.max(1L, 1L) * 50L,
++            Math.max(1L, 864000L) * 50L,
++            TimeUnit.MILLISECONDS
++         );
+       }
+    }
+ 
+@@ -316,11 +334,6 @@
+    }
+ 
+    @Generated
+-   public ChatGamesScheduler getScheduler() {
+-      return this.scheduler;
+-   }
+-
+-   @Generated
+    public GameManager getGameManager() {
+       return this.gameManager;
+    }

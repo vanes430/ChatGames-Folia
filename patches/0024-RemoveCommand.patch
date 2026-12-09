@@ -1,0 +1,50 @@
+Subject: RemoveCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/RemoveCommand.java b/org/nsider/chatgames/commands/sub/RemoveCommand.java
+--- a/org/nsider/chatgames/commands/sub/RemoveCommand.java
++++ b/org/nsider/chatgames/commands/sub/RemoveCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.Collections;
+ import java.util.List;
+ import java.util.logging.Level;
+@@ -21,22 +22,22 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      if (var2.length != 1) {
+-         CommandSupport.usage(var1, "/chatgames remove <player>");
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      if (arguments.length != 1) {
++         CommandSupport.usage(sender, "/chatgames remove <player>");
+       } else {
+          CommandSupport.findPlayer(
+             this.plugin,
+-            var1,
+-            var2[0],
+-            var3 -> ChatGamesPlayerManager.delete(var3.getUniqueId()).whenComplete((var4, var5) -> this.plugin.getScheduler().global(() -> {
+-               String var6 = CommandSupport.nameOf(var3, var2[0]);
+-               if (var5 != null) {
+-                  this.plugin.getLogger().log(Level.SEVERE, "Could not remove " + var6, var5);
+-               } else if (var4) {
+-                  CommandSupport.send(var1, MessageKey.PLAYER_DELETED, "%player%", var6);
++            sender,
++            arguments[0],
++            playerData -> ChatGamesPlayerManager.delete(playerData.getUniqueId()).whenComplete((error, ignoredResult) -> Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++               String object = CommandSupport.nameOf(playerData, arguments[0]);
++               if (ignoredResult != null) {
++                  this.plugin.getLogger().log(Level.SEVERE, "Could not remove " + object, ignoredResult);
++               } else if (error) {
++                  CommandSupport.send(sender, MessageKey.PLAYER_DELETED, "%player%", object);
+                } else {
+-                  CommandSupport.send(var1, MessageKey.PLAYER_NOT_FOUND, "%player%", var6);
++                  CommandSupport.send(sender, MessageKey.PLAYER_NOT_FOUND, "%player%", object);
+                }
+             }))
+          );

@@ -1,0 +1,71 @@
+Subject: PointsCommand
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/PointsCommand.java b/org/nsider/chatgames/commands/sub/PointsCommand.java
+--- a/org/nsider/chatgames/commands/sub/PointsCommand.java
++++ b/org/nsider/chatgames/commands/sub/PointsCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.Collections;
+ import java.util.List;
+ import org.bukkit.command.CommandSender;
+@@ -23,37 +24,33 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      if (var2.length == 0) {
+-         if (!(var1 instanceof Player)) {
+-            CommandSupport.usage(var1, "/chatgames points <player>");
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      if (arguments.length == 0) {
++         if (!(sender instanceof Player)) {
++            CommandSupport.usage(sender, "/chatgames points <player>");
+          } else {
+-            Player var3 = (Player)var1;
+-            if (!CooldownManager.checkCooldown(var3)) {
+-               CommandSupport.send(var1, MessageKey.IN_COOLDOWN, "%time_left%", String.valueOf(CooldownManager.getTimeLeft(var3)));
+-            } else if (!ChatGamesPlayerManager.isLoaded(var3.getUniqueId())) {
+-               CommandSupport.send(var1, MessageKey.DATA_LOADING);
++            Player selfPlayer = (Player)sender;
++            if (!CooldownManager.checkCooldown(selfPlayer)) {
++               CommandSupport.send(sender, MessageKey.IN_COOLDOWN, "%time_left%", String.valueOf(CooldownManager.getTimeLeft(selfPlayer)));
++            } else if (!ChatGamesPlayerManager.isLoaded(selfPlayer.getUniqueId())) {
++               CommandSupport.send(sender, MessageKey.DATA_LOADING);
+             } else {
+-               CommandSupport.send(var1, MessageKey.PLAYER_POINTS, "%amount%", String.valueOf(TopManager.getPoints(var3)));
++               CommandSupport.send(sender, MessageKey.PLAYER_POINTS, "%amount%", String.valueOf(TopManager.getPoints(selfPlayer)));
+             }
+          }
+-      } else if (!var1.hasPermission(PermissionKey.POINTS_OTHERS.getPermission())) {
+-         CommandSupport.send(var1, MessageKey.NOT_ENOUGH_PERMISSIONS);
++      } else if (!sender.hasPermission(PermissionKey.POINTS_OTHERS.getPermission())) {
++         CommandSupport.send(sender, MessageKey.NOT_ENOUGH_PERMISSIONS);
+       } else {
+          CommandSupport.findPlayer(
+             this.plugin,
+-            var1,
+-            var2[0],
+-            var3x -> ChatGamesPlayerManager.loadOffline(
+-               var3x.getUniqueId(),
+-               var4 -> {
+-                  if (var4 != null) {
+-                     String var5 = String.valueOf(var4.getPoints());
+-                     this.plugin
+-                        .getScheduler()
+-                        .global(
+-                           () -> CommandSupport.send(var1, MessageKey.PLAYER_POINTS_OTHER, "%player%", CommandSupport.nameOf(var3x, var2[0]), "%amount%", var5)
+-                        );
++            sender,
++            arguments[0],
++            targetPlayer -> ChatGamesPlayerManager.loadOffline(
++               targetPlayer.getUniqueId(),
++               loadedPlayer -> {
++                  if (loadedPlayer != null) {
++                     String pointsText = String.valueOf(loadedPlayer.getPoints());
++                     Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> CommandSupport.send(sender, MessageKey.PLAYER_POINTS_OTHER, "%player%", CommandSupport.nameOf(targetPlayer, arguments[0]), "%amount%", pointsText));
+                   }
+                }
+             )

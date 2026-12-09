@@ -1,0 +1,39 @@
+Subject: CommandSupport: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (async, global, onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/CommandSupport.java b/org/nsider/chatgames/commands/CommandSupport.java
+--- a/org/nsider/chatgames/commands/CommandSupport.java
++++ b/org/nsider/chatgames/commands/CommandSupport.java
+@@ -56,19 +56,19 @@
+       return null;
+    }
+ 
+-   public static void findPlayer(@Nonnull ChatGames var0, @Nonnull CommandSender var1, @Nonnull String var2, @Nonnull Consumer<OfflinePlayer> var3) {
+-      Player var4 = Bukkit.getPlayerExact(var2);
+-      if (var4 != null) {
+-         var0.getScheduler().onGlobal(() -> var3.accept(var4));
++   public static void findPlayer(@Nonnull ChatGames plugin, @Nonnull CommandSender sender, @Nonnull String playerName, @Nonnull Consumer<OfflinePlayer> callback) {
++      Player targetPlayer = Bukkit.getPlayerExact(playerName);
++      if (targetPlayer != null) {
++         if (Bukkit.isGlobalTickThread()) { callback.accept(targetPlayer); } else { Bukkit.getGlobalRegionScheduler().execute(plugin, () -> callback.accept(targetPlayer)); }
+       } else {
+-         var0.getScheduler().async(() -> {
+-            OfflinePlayer var4x = Bukkit.getOfflinePlayer(var2);
+-            boolean var5 = var4x.hasPlayedBefore() || ChatGamesPlayerManager.isLoaded(var4x.getUniqueId());
+-            var0.getScheduler().global(() -> {
+-               if (var5) {
+-                  var3.accept(var4x);
++         Bukkit.getAsyncScheduler().runNow(plugin, task -> {
++            OfflinePlayer object = Bukkit.getOfflinePlayer(playerName);
++            boolean objectOther = object.hasPlayedBefore() || ChatGamesPlayerManager.isLoaded(object.getUniqueId());
++            Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
++               if (objectOther) {
++                  callback.accept(object);
+                } else {
+-                  send(var1, MessageKey.PLAYER_NOT_FOUND, "%player%", var2);
++                  send(sender, MessageKey.PLAYER_NOT_FOUND, "%player%", playerName);
+                }
+             });
+          });

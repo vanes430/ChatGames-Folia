@@ -1,0 +1,71 @@
+Subject: GameRegistry: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global, onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/registry/GameRegistry.java b/org/nsider/chatgames/registry/GameRegistry.java
+--- a/org/nsider/chatgames/registry/GameRegistry.java
++++ b/org/nsider/chatgames/registry/GameRegistry.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.registry;
+ 
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.HashSet;
+@@ -157,27 +158,33 @@
+       }
+    }
+ 
+-   public static boolean runRewardAction(@Nonnull ChatGames var0, @Nonnull Player var1, @Nonnull String var2) {
+-      GameRegistry var3 = instance;
+-      if (var3 != null && var2.startsWith("[")) {
+-         int var4 = var2.indexOf(93);
+-         if (var4 < 0) {
++   public static boolean runRewardAction(@Nonnull ChatGames plugin, @Nonnull Player player, @Nonnull String rewardCommand) {
++      GameRegistry registry = instance;
++      if (registry != null && rewardCommand.startsWith("[")) {
++         int closeBracketIndex = rewardCommand.indexOf(93);
++         if (closeBracketIndex < 0) {
+             return false;
+          }
+ 
+-         GameRegistry.Owned var5 = var3.rewardActions.get(var2.substring(1, var4).trim().toLowerCase(Locale.ROOT));
+-         if (var5 == null) {
++         GameRegistry.Owned ownedAction = registry.rewardActions.get(rewardCommand.substring(1, closeBracketIndex).trim().toLowerCase(Locale.ROOT));
++         if (ownedAction == null) {
+             return false;
+          }
+ 
+-         String var6 = var2.substring(var4 + 1).trim();
+-         var0.getScheduler().onGlobal(() -> {
++         String actionArgument = rewardCommand.substring(closeBracketIndex + 1).trim();
++         if (Bukkit.isGlobalTickThread()) { 
+             try {
+-               ((RewardAction)var5.value).give(var1, var6);
+-            } catch (RuntimeException | LinkageError var6x) {
+-               var0.getLogger().log(Level.WARNING, var5.owner.getName() + "'s reward action failed: " + var2, var6x);
++               ((RewardAction)ownedAction.value).give(player, actionArgument);
++            } catch (RuntimeException | LinkageError ex) {
++               plugin.getLogger().log(Level.WARNING, ownedAction.owner.getName() + "'s reward action failed: " + rewardCommand, ex);
+             }
+-         });
++          } else { Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
++            try {
++               ((RewardAction)ownedAction.value).give(player, actionArgument);
++            } catch (RuntimeException | LinkageError ex) {
++               plugin.getLogger().log(Level.WARNING, ownedAction.owner.getName() + "'s reward action failed: " + rewardCommand, ex);
++            }
++         }); }
+          return true;
+       } else {
+          return false;
+@@ -231,7 +238,7 @@
+    private void refreshLater() {
+       if (started && !this.refreshPending) {
+          this.refreshPending = true;
+-         this.plugin.getScheduler().global(() -> {
++         Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
+             this.refreshPending = false;
+             this.refresh();
+          });

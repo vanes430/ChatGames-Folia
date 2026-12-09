@@ -1,0 +1,126 @@
+Subject: GameBuilder: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (globalLater, globalTimer) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/games/builder/GameBuilder.java b/org/nsider/chatgames/games/builder/GameBuilder.java
+--- a/org/nsider/chatgames/games/builder/GameBuilder.java
++++ b/org/nsider/chatgames/games/builder/GameBuilder.java
+@@ -31,38 +31,38 @@
+       return this.start(var1, StartOptions.NORMAL, var2);
+    }
+ 
+-   public boolean start(@Nonnull GameType var1, @Nonnull StartOptions var2, @Nonnull String... var3) {
+-      ConfigurationSection var4 = var2.isPlain()
+-         ? GameConfigManager.section(ConfigManager.getGames(), var1)
+-         : var2.apply(GameConfigManager.section(ConfigManager.getGames(), var1));
+-      Round var5 = this.generate(var1, var4, var3);
+-      if (var5 == null) {
++   public boolean start(@Nonnull GameType gameType, @Nonnull StartOptions options, @Nonnull String... arguments) {
++      ConfigurationSection object = options.isPlain()
++         ? GameConfigManager.section(ConfigManager.getGames(), gameType)
++         : options.apply(GameConfigManager.section(ConfigManager.getGames(), gameType));
++      Round round = this.generate(gameType, object, arguments);
++      if (round == null) {
+          return false;
+       }
+ 
+-      GameSettings var6 = var2.isPlain() ? this.plugin.getGameConfigManager().settings(var1) : new GameSettings(var1, var4);
+-      GameManager var7 = this.plugin.getGameManager();
+-      if (!var7.tryBegin()) {
++      GameSettings settings = options.isPlain() ? this.plugin.getGameConfigManager().settings(gameType) : new GameSettings(gameType, object);
++      GameManager gameManager = this.plugin.getGameManager();
++      if (!gameManager.tryBegin()) {
+          return false;
+       }
+ 
+-      ChatGamesStartEvent var8 = new ChatGamesStartEvent(var1, var5.getMainAnswer());
+-      Bukkit.getPluginManager().callEvent(var8);
+-      if (var8.isCancelled()) {
+-         var7.endGame();
++      ChatGamesStartEvent startEvent = new ChatGamesStartEvent(gameType, round.getMainAnswer());
++      Bukkit.getPluginManager().callEvent(startEvent);
++      if (startEvent.isCancelled()) {
++         gameManager.endGame();
+          return false;
+       }
+ 
+-      RoundAnnouncer var9 = var7.getAnnouncer();
+-      var9.announceStart(var5, var6);
+-      this.plugin.getDiscordManager().gameStarted(var5, var6);
+-      if (var5.getMemorizeSeconds() > 0) {
+-         var7.addTask(this.plugin.getScheduler().globalLater(() -> {
+-            var9.announceMemorizeOver(var5, var6);
+-            this.open(var5, var6);
+-         }, var5.getMemorizeSeconds() * 20L));
++      RoundAnnouncer announcer = gameManager.getAnnouncer();
++      announcer.announceStart(round, settings);
++      this.plugin.getDiscordManager().gameStarted(round, settings);
++      if (round.getMemorizeSeconds() > 0) {
++         gameManager.addTask(Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> {
++            announcer.announceMemorizeOver(round, settings);
++            this.open(round, settings);
++         }, Math.max(1L, round.getMemorizeSeconds() * 20L)));
+       } else {
+-         this.open(var5, var6);
++         this.open(round, settings);
+       }
+ 
+       return true;
+@@ -96,34 +96,34 @@
+       }
+    }
+ 
+-   private void open(Round var1, GameSettings var2) {
+-      GameManager var3 = this.plugin.getGameManager();
+-      Game var4 = new Game(var1, var2);
+-      var3.activate(var4);
+-      var3.addTask(this.plugin.getScheduler().globalLater(() -> var3.conclude(var4), var2.getTimeSeconds() * 20L));
+-      if (var2.isHintsEnabled()) {
+-         long[] var5 = var2.hintDelaysTicks(var1.getHints().size());
+-
+-         for (int var6 = 0; var6 < var5.length; var6++) {
+-            String var7 = var1.getHints().get(var6);
+-            var3.addTask(this.plugin.getScheduler().globalLater(() -> {
+-               if (!var4.isFinished()) {
+-                  var3.getAnnouncer().announceHint(var4, var1, var2, var7);
++   private void open(Round round, GameSettings settings) {
++      GameManager gameManager = this.plugin.getGameManager();
++      Game game = new Game(round, settings);
++      gameManager.activate(game);
++      gameManager.addTask(Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> gameManager.conclude(game), Math.max(1L, settings.getTimeSeconds() * 20L)));
++      if (settings.isHintsEnabled()) {
++         long[] hintDelays = settings.hintDelaysTicks(round.getHints().size());
++
++         for (int hintIndex = 0; hintIndex < hintDelays.length; hintIndex++) {
++            String hintText = round.getHints().get(hintIndex);
++            gameManager.addTask(Bukkit.getGlobalRegionScheduler().runDelayed(this.plugin, task -> {
++               if (!game.isFinished()) {
++                  gameManager.getAnnouncer().announceHint(game, round, settings, hintText);
+                }
+-            }, var5[var6]));
++            }, Math.max(1L, hintDelays[hintIndex])));
+          }
+       }
+ 
+-      if (var2.isCountdownEnabled()) {
+-         int var8 = var2.getCountdownLastSeconds();
+-         var3.addTask(this.plugin.getScheduler().globalTimer(() -> {
+-            if (!var4.isFinished()) {
+-               int var5x = (int)Math.ceil(var2.getTimeSeconds() - var4.getElapsedSeconds());
+-               if (var5x > 0 && (var8 == 0 || var5x <= var8)) {
+-                  var3.getAnnouncer().showCountdown(var4, var1, var5x);
++      if (settings.isCountdownEnabled()) {
++         int countdownLastSeconds = settings.getCountdownLastSeconds();
++         gameManager.addTask(Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> {
++            if (!game.isFinished()) {
++               int remainingSeconds = (int)Math.ceil(settings.getTimeSeconds() - game.getElapsedSeconds());
++               if (remainingSeconds > 0 && (countdownLastSeconds == 0 || remainingSeconds <= countdownLastSeconds)) {
++                  gameManager.getAnnouncer().showCountdown(game, round, remainingSeconds);
+                }
+             }
+-         }, 1L, 20L));
++         }, Math.max(1L, 1L), Math.max(1L, 20L)));
+       }
+    }
+ }

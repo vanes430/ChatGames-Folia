@@ -1,0 +1,58 @@
+Subject: LogsCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (async, global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/LogsCommand.java b/org/nsider/chatgames/commands/sub/LogsCommand.java
+--- a/org/nsider/chatgames/commands/sub/LogsCommand.java
++++ b/org/nsider/chatgames/commands/sub/LogsCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.Arrays;
+ import java.util.Collections;
+ import java.util.List;
+@@ -27,29 +28,29 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
+       if (!ConfigValue.getBoolean(ConfigPaths.LOG_TO_FILE)) {
+-         CommandSupport.send(var1, MessageKey.CANT_LOG_LOCAL);
++         CommandSupport.send(sender, MessageKey.CANT_LOG_LOCAL);
+       } else {
+-         int var3 = 10;
+-         if (var2.length > 0) {
+-            Integer var4 = CommandSupport.parseAmount(var1, var2[0]);
+-            if (var4 == null) {
++         int requestedLineCount = 10;
++         if (arguments.length > 0) {
++            Integer parsedAmount = CommandSupport.parseAmount(sender, arguments[0]);
++            if (parsedAmount == null) {
+                return;
+             }
+ 
+-            if (var4 == 0) {
+-               CommandSupport.send(var1, MessageKey.NUMBER_NOT_FOUND);
++            if (parsedAmount == 0) {
++               CommandSupport.send(sender, MessageKey.NUMBER_NOT_FOUND);
+                return;
+             }
+ 
+-            var3 = Math.min(var4, 200);
++            requestedLineCount = Math.min(parsedAmount, 200);
+          }
+ 
+-         int var5 = var3;
+-         this.plugin.getScheduler().async(() -> {
+-            List var3x = this.plugin.getLogUtils().getLastLogs(var5);
+-            this.plugin.getScheduler().global(() -> this.print(var1, var3x, var5));
++         int lineCount = requestedLineCount;
++         Bukkit.getAsyncScheduler().runNow(this.plugin, task -> {
++            List logLines = this.plugin.getLogUtils().getLastLogs(lineCount);
++            Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.print(sender, logLines, lineCount));
+          });
+       }
+    }

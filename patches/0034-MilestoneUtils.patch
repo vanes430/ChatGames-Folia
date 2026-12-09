@@ -1,0 +1,43 @@
+Subject: MilestoneUtils: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/utils/gameplay/MilestoneUtils.java b/org/nsider/chatgames/utils/gameplay/MilestoneUtils.java
+--- a/org/nsider/chatgames/utils/gameplay/MilestoneUtils.java
++++ b/org/nsider/chatgames/utils/gameplay/MilestoneUtils.java
+@@ -29,21 +29,21 @@
+       }
+    }
+ 
+-   public static void payPendingLater(UUID var0) {
+-      ((ChatGames)ChatGames.getPlugin(ChatGames.class)).getScheduler().global(() -> payPending(var0));
++   public static void payPendingLater(UUID playerId) {
++      Bukkit.getGlobalRegionScheduler().execute(((ChatGames) ChatGames.getPlugin(ChatGames.class)),() -> payPending(playerId));
+    }
+ 
+-   private static void payPending(UUID var0) {
+-      Player var1 = Bukkit.getPlayer(var0);
+-      ChatGamesPlayer var2 = ChatGamesPlayerManager.get(var0);
+-      if (var1 != null && var2 != null) {
+-         for (String var4 : var2.getStatNames("milestone_pending.")) {
+-            if (var2.getStat(var4) > 0L) {
+-               var2.setStat(var4, 0L);
+-               List var5 = MilestoneManager.getCommandsForMilestone(Stat.milestoneOf(var4));
+-               if (var5 != null) {
+-                  for (String var7 : var5) {
+-                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), var7.replace("%player%", var1.getName()));
++   private static void payPending(UUID playerId) {
++      Player player = Bukkit.getPlayer(playerId);
++      ChatGamesPlayer chatPlayer = ChatGamesPlayerManager.get(playerId);
++      if (player != null && chatPlayer != null) {
++         for (String statKey : chatPlayer.getStatNames("milestone_pending.")) {
++            if (chatPlayer.getStat(statKey) > 0L) {
++               chatPlayer.setStat(statKey, 0L);
++               List<String> commands = MilestoneManager.getCommandsForMilestone(Stat.milestoneOf(statKey));
++               if (commands != null) {
++                  for (String command : commands) {
++                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("%player%", player.getName()));
+                   }
+                }
+             }

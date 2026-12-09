@@ -1,0 +1,112 @@
+Subject: LanguageManager
+
+---
+diff --git a/org/nsider/chatgames/managers/LanguageManager.java b/org/nsider/chatgames/managers/LanguageManager.java
+--- a/org/nsider/chatgames/managers/LanguageManager.java
++++ b/org/nsider/chatgames/managers/LanguageManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.managers;
+ 
++import org.bukkit.Bukkit;
+ import com.google.gson.JsonElement;
+ import com.google.gson.JsonObject;
+ import com.google.gson.JsonParser;
+@@ -44,10 +45,7 @@
+       }
+ 
+       String var5 = var4 == null ? null : versionOf(var4);
+-      this.plugin
+-         .getScheduler()
+-         .async(
+-            () -> {
++      Bukkit.getAsyncScheduler().runNow(this.plugin, task -> {
+                try {
+                   if (var4 != null) {
+                      String var5x = this.latestVersion();
+@@ -72,8 +70,7 @@
+                         .log(Level.WARNING, "Could not download language file {0}; using English names. ({1})", new Object[]{var2, var6.getMessage()});
+                   }
+                }
+-            }
+-         );
++            });
+    }
+ 
+    @Nullable
+@@ -109,51 +106,51 @@
+       try (InputStreamReader var1 = new InputStreamReader(open(BASE_URL + "version.json"), StandardCharsets.UTF_8)) {
+          JsonElement var3 = new JsonParser().parse(var1).getAsJsonObject().get("version");
+          return var3 != null && var3.isJsonPrimitive() ? var3.getAsString() : null;
+-      } catch (RuntimeException var16) {
++      } catch (IOException | RuntimeException ex) {
+          return null;
+       }
+    }
+ 
+-   private static InputStream open(@Nonnull String var0) {
+-      URLConnection var1 = new URL(var0).openConnection();
+-      var1.setConnectTimeout(10000);
+-      var1.setReadTimeout(10000);
+-      return new BufferedInputStream(var1.getInputStream());
++   private static InputStream open(@Nonnull String url) throws IOException {
++      URLConnection connection = new URL(url).openConnection();
++      connection.setConnectTimeout(10000);
++      connection.setReadTimeout(10000);
++      return new BufferedInputStream(connection.getInputStream());
+    }
+ 
+-   private void downloadLanguageFile(@Nonnull String var1, @Nonnull File var2) {
+-      File var3 = var2.getParentFile();
+-      if (!var3.exists() && !var3.mkdirs()) {
+-         throw new IOException("Failed to create translations directory: " + var3.getAbsolutePath());
++   private void downloadLanguageFile(@Nonnull String languageCode, @Nonnull File destinationFile) throws IOException {
++      File parentFolder = destinationFile.getParentFile();
++      if (!parentFolder.exists() && !parentFolder.mkdirs()) {
++         throw new IOException("Failed to create translations directory: " + parentFolder.getAbsolutePath());
+       }
+ 
+-      File var4 = new File(var3, var1 + ".part");
++      File partFile = new File(parentFolder, languageCode + ".part");
+ 
+       try (
+-         InputStream var5 = open(BASE_URL + var1);
+-         FileOutputStream var7 = new FileOutputStream(var4);
++         InputStream inputStream = open(BASE_URL + languageCode);
++         FileOutputStream outputStream = new FileOutputStream(partFile);
+       ) {
+-         byte[] var9 = new byte[8192];
++         byte[] buffer = new byte[8192];
+ 
+-         int var10;
+-         while ((var10 = var5.read(var9)) != -1) {
+-            var7.write(var9, 0, var10);
++         int bytesRead;
++         while ((bytesRead = inputStream.read(buffer)) != -1) {
++            outputStream.write(buffer, 0, bytesRead);
+          }
+       }
+ 
+-      if ((!var2.exists() || var2.delete()) && var4.renameTo(var2)) {
+-         this.plugin.getLogger().log(Level.INFO, "Language file {0} downloaded.", var1);
++      if ((!destinationFile.exists() || destinationFile.delete()) && partFile.renameTo(destinationFile)) {
++         this.plugin.getLogger().log(Level.INFO, "Language file {0} downloaded.", languageCode);
+       } else {
+-         throw new IOException("Could not move " + var4.getName() + " into place");
++         throw new IOException("Could not move " + partFile.getName() + " into place");
+       }
+    }
+ 
+    @Nullable
+-   private JsonObject read(@Nonnull File var1) {
+-      try (BufferedReader var2 = new BufferedReader(new InputStreamReader(Files.newInputStream(var1.toPath()), StandardCharsets.UTF_8))) {
+-         return new JsonParser().parse(var2).getAsJsonObject();
+-      } catch (IOException | RuntimeException var16) {
+-         this.plugin.getLogger().log(Level.SEVERE, "Error loading language file: " + var1.getName(), var16);
++   private JsonObject read(@Nonnull File file) {
++      try (BufferedReader reader = new BufferedReader(new InputStreamReader(Files.newInputStream(file.toPath()), StandardCharsets.UTF_8))) {
++         return new JsonParser().parse(reader).getAsJsonObject();
++      } catch (IOException | RuntimeException ex) {
++         this.plugin.getLogger().log(Level.SEVERE, "Error loading language file: " + file.getName(), ex);
+          return null;
+       }
+    }

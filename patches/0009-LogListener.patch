@@ -1,0 +1,38 @@
+Subject: LogListener: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (async) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/listeners/LogListener.java b/org/nsider/chatgames/listeners/LogListener.java
+--- a/org/nsider/chatgames/listeners/LogListener.java
++++ b/org/nsider/chatgames/listeners/LogListener.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.listeners;
+ 
++import org.bukkit.Bukkit;
+ import java.io.BufferedWriter;
+ import java.io.File;
+ import java.io.FileOutputStream;
+@@ -94,17 +95,17 @@
+       return var2.toString();
+    }
+ 
+-   private void log(String var1) {
+-      if (!var1.isEmpty()) {
++   private void log(String message) {
++      if (!message.isEmpty()) {
+          if (ConfigValue.getBoolean(ConfigPaths.LOG_TO_CONSOLE)) {
+-            this.plugin.getLogger().info(var1);
++            this.plugin.getLogger().info(message);
+          }
+ 
+          if (ConfigValue.getBoolean(ConfigPaths.LOG_TO_FILE)) {
+             if (this.plugin.isEnabled()) {
+-               this.plugin.getScheduler().async(() -> this.writeLogToFile(var1));
++               Bukkit.getAsyncScheduler().runNow(this.plugin, task -> this.writeLogToFile(message));
+             } else {
+-               this.writeLogToFile(var1);
++               this.writeLogToFile(message);
+             }
+          }
+       }

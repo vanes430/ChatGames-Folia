@@ -1,0 +1,103 @@
+Subject: AnswerHandler: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/games/manager/AnswerHandler.java b/org/nsider/chatgames/games/manager/AnswerHandler.java
+--- a/org/nsider/chatgames/games/manager/AnswerHandler.java
++++ b/org/nsider/chatgames/games/manager/AnswerHandler.java
+@@ -51,65 +51,65 @@
+       }
+    }
+ 
+-   private boolean submit(Player var1, Game var2, String var3) {
+-      Round var4 = var2.getRound();
+-      GameSettings var5 = var2.getSettings();
+-      if (var4 == null || var5 == null || var2.isFinished()) {
++   private boolean submit(Player player, Game game, String message) {
++      Round object = game.getRound();
++      GameSettings settings = game.getSettings();
++      if (object == null || settings == null || game.isFinished()) {
+          return false;
+       }
+ 
+-      if (var2.hasResult(var1.getUniqueId())) {
++      if (game.hasResult(player.getUniqueId())) {
+          return false;
+       }
+ 
+-      GameManager var6 = this.plugin.getGameManager();
+-      if (var6.gamesIsToggled(var1) && var6.worldEnabled(var1)) {
+-         AnswerChecker.Result var7 = AnswerChecker.check(var4, var3, var5.isCaseSensitive());
+-         if (var7 == AnswerChecker.Result.WRONG_CASE) {
+-            MessageUtils.sendMessage(var1, ConfigManager.getMessages().get(MessageKey.WRONG_CASE));
+-            GameSoundManager.playGameSound(var1, "wrong-case");
++      GameManager gameManager = this.plugin.getGameManager();
++      if (gameManager.gamesIsToggled(player) && gameManager.worldEnabled(player)) {
++         AnswerChecker.Result checkResult = AnswerChecker.check(object, message, settings.isCaseSensitive());
++         if (checkResult == AnswerChecker.Result.WRONG_CASE) {
++            MessageUtils.sendMessage(player, ConfigManager.getMessages().get(MessageKey.WRONG_CASE));
++            GameSoundManager.playGameSound(player, "wrong-case");
+             return false;
+          }
+ 
+-         if (var7 != AnswerChecker.Result.CORRECT) {
++         if (checkResult != AnswerChecker.Result.CORRECT) {
+             return false;
+          }
+ 
+-         long var8 = var2.getElapsedMillis();
+-         if (var8 < var5.getMinAnswerMillis()) {
++         long elapsedMillis = game.getElapsedMillis();
++         if (elapsedMillis < settings.getMinAnswerMillis()) {
+             this.plugin
+                .getLogger()
+                .warning(
+-                  var1.getName()
++                  player.getName()
+                      + " answered "
+-                     + var2.getGameConfigName()
++                     + game.getGameConfigName()
+                      + " in "
+-                     + var8
++                     + elapsedMillis
+                      + " ms (minimum "
+-                     + var5.getMinAnswerMillis()
++                     + settings.getMinAnswerMillis()
+                      + " ms); the answer was ignored."
+                );
+             return false;
+          }
+ 
+-         ChatGamesAnswerEvent var10 = new ChatGamesAnswerEvent(var1, var2.getGameType(), var3, var8);
+-         Bukkit.getPluginManager().callEvent(var10);
+-         if (var10.isCancelled()) {
++         ChatGamesAnswerEvent answerEvent = new ChatGamesAnswerEvent(player, game.getGameType(), message, elapsedMillis);
++         Bukkit.getPluginManager().callEvent(answerEvent);
++         if (answerEvent.isCancelled()) {
+             return false;
+          }
+ 
+-         PlayerResult var11 = var2.claimPlace(var1.getUniqueId());
+-         if (var11 == null) {
++         PlayerResult result = game.claimPlace(player.getUniqueId());
++         if (result == null) {
+             return false;
+          }
+ 
+-         this.award(var1, var2, var5, var11);
+-         if (var2.isFull()) {
+-            this.plugin.getScheduler().global(() -> var6.conclude(var2));
++         this.award(player, game, settings, result);
++         if (game.isFull()) {
++            Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> gameManager.conclude(game));
+          } else {
+-            String var12 = ConfigManager.getMessagesConfig().getString("waiting_for_other_winners", "");
+-            if (!var12.isEmpty()) {
+-               MessageUtils.sendMessage(var1, var12);
++            String waitingMessage = ConfigManager.getMessagesConfig().getString("waiting_for_other_winners", "");
++            if (!waitingMessage.isEmpty()) {
++               MessageUtils.sendMessage(player, waitingMessage);
+             }
+          }
+ 

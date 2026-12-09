@@ -1,0 +1,71 @@
+Subject: LeaderboardCache: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (asyncTimer, cancel) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/placeholders/LeaderboardCache.java b/org/nsider/chatgames/placeholders/LeaderboardCache.java
+--- a/org/nsider/chatgames/placeholders/LeaderboardCache.java
++++ b/org/nsider/chatgames/placeholders/LeaderboardCache.java
+@@ -1,5 +1,7 @@
+ package org.nsider.chatgames.placeholders;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
++import java.util.concurrent.TimeUnit;
+ import java.sql.SQLException;
+ import java.util.concurrent.atomic.AtomicBoolean;
+ import java.util.logging.Level;
+@@ -11,7 +13,6 @@
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nullable;
+ import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+ import org.nsider.chatgames.model.player.PlayerRepository;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ 
+ public final class LeaderboardCache {
+    private static final int DEFAULT_REFRESH_SECONDS = 60;
+@@ -20,7 +21,7 @@
+    private final AtomicBoolean refreshing = new AtomicBoolean();
+    private volatile LeaderboardSnapshot snapshot = LeaderboardSnapshot.EMPTY;
+    @Nullable
+-   private ChatGamesScheduler.Task task;
++   private ScheduledTask task;
+ 
+    public LeaderboardCache(@Nonnull ChatGames var1, @Nonnull PlayerRepository var2) {
+       this.plugin = var1;
+@@ -33,19 +34,19 @@
+    }
+ 
+    public void start() {
+-      ChatGamesScheduler.cancel(this.task);
+-      int var1 = ConfigValue.getInt(ConfigPaths.PLACEHOLDER_REFRESH_SECONDS);
+-      if (var1 <= 0) {
+-         var1 = 60;
++      if (this.task != null) this.task.cancel();
++      int refreshSeconds = ConfigValue.getInt(ConfigPaths.PLACEHOLDER_REFRESH_SECONDS);
++      if (refreshSeconds <= 0) {
++         refreshSeconds = 60;
+       }
+ 
+-      long var2 = var1 * 20L;
++      long refreshTicks = refreshSeconds * 20L;
+       this.refresh();
+-      this.task = this.plugin.getScheduler().asyncTimer(this::refresh, var2, var2);
++      this.task = Bukkit.getAsyncScheduler().runAtFixedRate(this.plugin, task -> this.refresh(), Math.max(1L, refreshTicks) * 50L, Math.max(1L, refreshTicks) * 50L, TimeUnit.MILLISECONDS);
+    }
+ 
+    public void stop() {
+-      ChatGamesScheduler.cancel(this.task);
++      if (this.task != null) this.task.cancel();
+       this.task = null;
+    }
+ 
+@@ -55,8 +56,8 @@
+          ChatGamesPlayerManager.runAfterSaves(() -> {
+             try {
+                this.snapshot = this.repository.readLeaderboards(var0 -> Bukkit.getOfflinePlayer(var0).getName());
+-            } catch (SQLException var5) {
+-               this.plugin.getLogger().log(Level.WARNING, "Could not refresh the leaderboards for placeholders", var5);
++            } catch (Exception ex) {
++               this.plugin.getLogger().log(Level.WARNING, "Could not refresh the leaderboards for placeholders", ex);
+             } finally {
+                this.refreshing.set(false);
+             }

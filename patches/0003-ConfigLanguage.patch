@@ -1,0 +1,438 @@
+Subject: ConfigLanguage: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (global) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/config/ConfigLanguage.java b/org/nsider/chatgames/config/ConfigLanguage.java
+--- a/org/nsider/chatgames/config/ConfigLanguage.java
++++ b/org/nsider/chatgames/config/ConfigLanguage.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.config;
+ 
++import org.bukkit.Bukkit;
+ import com.google.gson.JsonElement;
+ import com.google.gson.JsonObject;
+ import com.google.gson.JsonParser;
+@@ -66,148 +67,144 @@
+ 
+    public void check() {
+       if (!this.applying) {
+-         String var1 = ConfigValue.getString(ConfigPaths.CONFIG_LANGUAGE);
+-         String var2 = var1 != null && !var1.trim().isEmpty() ? var1.trim().toLowerCase(Locale.ROOT) : "auto";
+-         if (!var2.equals("none")) {
+-            String var3 = String.valueOf(ConfigValue.getString(ConfigPaths.LANGUAGE)).trim().toLowerCase(Locale.ROOT);
+-            ConfigLanguage.State var4 = ConfigLanguage.State.read(new File(this.folder, "state.yml"));
+-            boolean var5 = var4 == null;
+-            if (var5) {
+-               var4 = new ConfigLanguage.State("en", 0, var3, "2.0");
+-               var4.save(new File(this.folder, "state.yml"));
++         String configuredLanguageSetting = ConfigValue.getString(ConfigPaths.CONFIG_LANGUAGE);
++         String normalizedLanguageSetting = configuredLanguageSetting != null && !configuredLanguageSetting.trim().isEmpty() ? configuredLanguageSetting.trim().toLowerCase(Locale.ROOT) : "auto";
++         if (!normalizedLanguageSetting.equals("none")) {
++            String configuredLanguage = String.valueOf(ConfigValue.getString(ConfigPaths.LANGUAGE)).trim().toLowerCase(Locale.ROOT);
++            ConfigLanguage.State defaultState = ConfigLanguage.State.read(new File(this.folder, "state.yml"));
++            boolean firstRun = defaultState == null;
++            if (firstRun) {
++               defaultState = new ConfigLanguage.State("en", 0, configuredLanguage, "2.0");
++               defaultState.save(new File(this.folder, "state.yml"));
+             }
+ 
+-            ConfigLanguage.State var6 = var4;
+-            this.plugin
+-               .getScheduler()
+-               .async(
+-                  () -> {
+-                     Map var5x;
++            ConfigLanguage.State previousState = defaultState;
++            Bukkit.getAsyncScheduler().runNow(this.plugin, task -> {
++                     Map languagesByCode;
+                      try {
+-                        var5x = this.languages();
+-                     } catch (IOException var15) {
+-                        this.plugin.getLogger().log(Level.FINE, "Could not check config translations: " + var15.getMessage());
++                        languagesByCode = this.languages();
++                     } catch (IOException ioException) {
++                        this.plugin.getLogger().log(Level.FINE, "Could not check config translations: " + ioException.getMessage());
+                         return;
+                      }
+ 
+-                     boolean var6x = !var3.equals(var6.lang);
+-                     String var7 = !var2.equals("auto") ? var2 : (var6x ? codeFor(var3, var5x) : var6.language);
+-                     if (var7 == null) {
++                     boolean languageChanged = !configuredLanguage.equals(previousState.lang);
++                     String resolvedLanguage = !normalizedLanguageSetting.equals("auto") ? normalizedLanguageSetting : (languageChanged ? codeFor(configuredLanguage, languagesByCode) : previousState.language);
++                     if (resolvedLanguage == null) {
+                         this.plugin
+                            .getLogger()
+-                           .log(Level.INFO, "There are no translated config files for {0} yet; they stay in {1}.", new Object[]{var3, var6.language});
+-                        var6.lang = var3;
+-                        var6.save(new File(this.folder, "state.yml"));
++                           .log(Level.INFO, "There are no translated config files for {0} yet; they stay in {1}.", new Object[]{configuredLanguage, previousState.language});
++                        previousState.lang = configuredLanguage;
++                        previousState.save(new File(this.folder, "state.yml"));
+                      } else {
+-                        ConfigLanguage.Language var8 = (ConfigLanguage.Language)var5x.get(var7);
+-                        if (var8 == null && !var7.equals("en")) {
++                        ConfigLanguage.Language currentLanguage = (ConfigLanguage.Language)languagesByCode.get(resolvedLanguage);
++                        if (currentLanguage == null && !resolvedLanguage.equals("en")) {
+                            this.plugin
+                               .getLogger()
+                               .log(
+                                  Level.WARNING,
+                                  "config-language ''{0}'' has no translated files. Available: {1}",
+-                                 new Object[]{var7, String.join(", ", var5x.keySet())}
++                                 new Object[]{resolvedLanguage, String.join(", ", languagesByCode.keySet())}
+                               );
+-                        } else if (var5 && var2.equals("auto")) {
+-                           String var16 = codeFor(var3, var5x);
+-                           if (var16 != null && !var16.equals("en")) {
++                        } else if (firstRun && normalizedLanguageSetting.equals("auto")) {
++                           String suggestedLanguageCode = codeFor(configuredLanguage, languagesByCode);
++                           if (suggestedLanguageCode != null && !suggestedLanguageCode.equals("en")) {
+                               this.plugin
+                                  .getLogger()
+                                  .log(
+                                     Level.INFO,
+                                     "The config files can be in {0}: set config-language to ''{1}'' in config.yml, then /chatgames reload.",
+-                                    new Object[]{((ConfigLanguage.Language)var5x.get(var16)).name, var16}
++                                    new Object[]{((ConfigLanguage.Language)languagesByCode.get(suggestedLanguageCode)).name, suggestedLanguageCode}
+                                  );
+                            }
+                         } else {
+-                           int var9 = !var7.equals("en") && var8 != null ? var8.version : 0;
+-                           boolean var10 = !var7.equals(var6.language);
+-                           boolean var11 = !"2.0".equals(var6.format) && !var7.equals("en");
+-                           if (!var10 && !var11 && var9 <= var6.version) {
+-                              if (var6x) {
+-                                 var6.lang = var3;
+-                                 var6.save(new File(this.folder, "state.yml"));
++                           int configVersion = !resolvedLanguage.equals("en") && currentLanguage != null ? currentLanguage.version : 0;
++                           boolean standaloneMode = !resolvedLanguage.equals(previousState.language);
++                           boolean formatOutdated = !"2.0".equals(previousState.format) && !resolvedLanguage.equals("en");
++                           if (!standaloneMode && !formatOutdated && configVersion <= previousState.version) {
++                              if (languageChanged) {
++                                 previousState.lang = configuredLanguage;
++                                 previousState.save(new File(this.folder, "state.yml"));
+                               }
+                            } else {
+-                              File var12 = new File(this.folder, var7 + ".download");
+-                              if (!var7.equals("en")) {
++                              File languageFolder = new File(this.folder, resolvedLanguage + ".download");
++                              if (!resolvedLanguage.equals("en")) {
+                                  try {
+-                                    this.download(var7, var12);
+-                                 } catch (IOException var14) {
++                                    this.download(resolvedLanguage, languageFolder);
++                                 } catch (IOException ioException) {
+                                     this.plugin
+                                        .getLogger()
+                                        .log(
+                                           Level.WARNING,
+                                           "Could not download the {0} config files; they stay as they are. ({1})",
+-                                          new Object[]{var7, var14.getMessage()}
++                                          new Object[]{resolvedLanguage, ioException.getMessage()}
+                                        );
+                                     return;
+                                  }
+                               }
+ 
+-                              String var13 = var8 == null ? "English" : var8.name;
+-                              this.plugin.getScheduler().global(() -> this.apply(var6, var7, var13, var9, var3, var10, var12));
++                              String languageDisplayName = currentLanguage == null ? "English" : currentLanguage.name;
++                              Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> this.apply(previousState, resolvedLanguage, languageDisplayName, configVersion, configuredLanguage, standaloneMode, languageFolder));
+                            }
+                         }
+                      }
+-                  }
+-               );
++                  });
+          }
+       }
+    }
+ 
+-   private void apply(ConfigLanguage.State var1, String var2, String var3, int var4, String var5, boolean var6, File var7) {
++   private void apply(ConfigLanguage.State previousState, String languageCode, String targetFolderName, int configVersion, String configuredLanguage, boolean standaloneMode, File languageFolder) {
+       try {
+-         File var8 = this.plugin.getDataFolder();
+-         LinkedHashMap var9 = new LinkedHashMap();
+-         int var10 = 0;
+-
+-         for (String var14 : FILES) {
+-            File var15 = new File(var8, var14);
+-            if (var15.exists()) {
+-               String var16 = var2.equals("en") ? this.jar(var14) : text(new File(var7, var14));
+-               String var17 = this.previousDefault(var1.language, var14);
+-               ConfigLanguage.Merge var18 = merge(text(var15), var17, this.jar(var14), var16, var6);
+-               var10 += var18.replaced;
+-               if (!var18.text.equals(text(var15))) {
+-                  var9.put(var14, var18.text);
++         File dataFolder = this.plugin.getDataFolder();
++         LinkedHashMap<String, String> backupContents = new LinkedHashMap<>();
++         int replacedCount = 0;
++
++         for (String fileName : FILES) {
++            File existingFile = new File(dataFolder, fileName);
++            if (existingFile.exists()) {
++               String newDefaultText = languageCode.equals("en") ? this.jar(fileName) : text(new File(languageFolder, fileName));
++               String previousDefaultText = this.previousDefault(previousState.language, fileName);
++               ConfigLanguage.Merge mergeResult = merge(text(existingFile), previousDefaultText, this.jar(fileName), newDefaultText, standaloneMode);
++               replacedCount += mergeResult.replaced;
++               if (!mergeResult.text.equals(text(existingFile))) {
++                  backupContents.put(fileName, mergeResult.text);
+                }
+             }
+          }
+ 
+-         File var30 = null;
+-         if (!var9.isEmpty()) {
+-            var30 = new File(var8, "backups/config-language-" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()));
+-            if (!var30.mkdirs() && !var30.isDirectory()) {
+-               throw new IOException("Could not create " + var30);
++         File backupFolder = null;
++         if (!backupContents.isEmpty()) {
++            backupFolder = new File(dataFolder, "backups/config-language-" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()));
++            if (!backupFolder.mkdirs() && !backupFolder.isDirectory()) {
++               throw new IOException("Could not create " + backupFolder);
+             }
+ 
+-            for (String var34 : var9.keySet()) {
+-               Files.copy(new File(var8, var34).toPath(), new File(var30, var34).toPath(), StandardCopyOption.REPLACE_EXISTING);
++            for (String backupFileName : backupContents.keySet()) {
++               Files.copy(new File(dataFolder, backupFileName).toPath(), new File(backupFolder, backupFileName).toPath(), StandardCopyOption.REPLACE_EXISTING);
+             }
+ 
+-            for (Entry var35 : var9.entrySet()) {
+-               Files.write(new File(var8, (String)var35.getKey()).toPath(), ((String)var35.getValue()).getBytes(StandardCharsets.UTF_8));
++            for (Entry<String, String> backupEntry : backupContents.entrySet()) {
++               Files.write(new File(dataFolder, (String)backupEntry.getKey()).toPath(), ((String)backupEntry.getValue()).getBytes(StandardCharsets.UTF_8));
+             }
+          }
+ 
+-         File var33 = new File(this.folder, var2);
+-         deleteFolder(var33);
+-         if (!var2.equals("en") && !var7.renameTo(var33)) {
+-            throw new IOException("Could not keep " + var7);
++         File destinationFolder = new File(this.folder, languageCode);
++         deleteFolder(destinationFolder);
++         if (!languageCode.equals("en") && !languageFolder.renameTo(destinationFolder)) {
++            throw new IOException("Could not keep " + languageFolder);
+          }
+ 
+-         new ConfigLanguage.State(var2, var4, var5, "2.0").save(new File(this.folder, "state.yml"));
+-         if (var6) {
++         new ConfigLanguage.State(languageCode, configVersion, configuredLanguage, "2.0").save(new File(this.folder, "state.yml"));
++         if (standaloneMode) {
+             this.plugin
+                .getLogger()
+                .log(
+                   Level.INFO,
+                   "The config files are now in {0}. Your settings were kept{1}{2}",
+                   new Object[]{
+-                     var3,
+-                     var10 > 0 ? "; " + var10 + " of your own texts were replaced by the translation" : "",
+-                     var30 == null ? "." : ". The old files are in " + var30.getPath() + "."
++                     targetFolderName,
++                     replacedCount > 0 ? "; " + replacedCount + " of your own texts were replaced by the translation" : "",
++                     backupFolder == null ? "." : ". The old files are in " + backupFolder.getPath() + "."
+                   }
+                );
+          } else {
+@@ -216,11 +213,11 @@
+                .log(
+                   Level.INFO,
+                   "Updated the {0} config files to version {1}{2}",
+-                  new Object[]{var3, var4, var30 == null ? "." : ". The old files are in " + var30.getPath() + "."}
++                  new Object[]{targetFolderName, configVersion, backupFolder == null ? "." : ". The old files are in " + backupFolder.getPath() + "."}
+                );
+          }
+ 
+-         if (!var9.isEmpty()) {
++         if (!backupContents.isEmpty()) {
+             this.applying = true;
+ 
+             try {
+@@ -229,63 +226,63 @@
+                this.applying = false;
+             }
+          }
+-      } catch (IOException var28) {
+-         this.plugin.getLogger().log(Level.SEVERE, "Could not switch the config files to " + var3 + "; they were left as they were.", var28);
++      } catch (IOException ioException) {
++         this.plugin.getLogger().log(Level.SEVERE, "Could not switch the config files to " + targetFolderName + "; they were left as they were.", ioException);
+       } finally {
+-         deleteFolder(var7);
++         deleteFolder(languageFolder);
+       }
+    }
+ 
+    @Nonnull
+-   static ConfigLanguage.Merge merge(@Nonnull String var0, @Nonnull String var1, @Nonnull String var2, @Nonnull String var3, boolean var4) {
+-      YamlConfiguration var5 = YamlText.parse(var0, "file");
+-      Map var6 = YamlText.values(var5);
+-      Map var7 = YamlText.values(YamlText.parse(var1, "default"));
+-
+-      for (Entry var9 : YamlText.values(YamlText.parse(var2, "plugin default")).entrySet()) {
+-         if (var6.containsKey(var9.getKey())) {
+-            var7.putIfAbsent(var9.getKey(), var9.getValue());
++   static ConfigLanguage.Merge merge(@Nonnull String existingText, @Nonnull String previousDefaultText, @Nonnull String pluginDefaultText, @Nonnull String newDefaultText, boolean standaloneMode) {
++      YamlConfiguration existingConfig = YamlText.parse(existingText, "file");
++      Map<String, Object> existingValues = YamlText.values(existingConfig);
++      Map<String, Object> defaultValues = YamlText.values(YamlText.parse(previousDefaultText, "default"));
++
++      for (Entry<String, Object> defaultEntry : YamlText.values(YamlText.parse(pluginDefaultText, "plugin default")).entrySet()) {
++         if (existingValues.containsKey(defaultEntry.getKey())) {
++            defaultValues.putIfAbsent(defaultEntry.getKey(), defaultEntry.getValue());
+          }
+       }
+ 
+-      Map var15 = YamlText.values(YamlText.parse(var3, "new default"));
+-      YamlConfiguration var16 = YamlText.parse(var3, "new default");
+-      int var10 = 0;
+-
+-      for (Entry var12 : var6.entrySet()) {
+-         String var13 = (String)var12.getKey();
+-         Object var14 = var12.getValue();
+-         if (!var7.containsKey(var13)) {
+-            var16.set(var13, var5.get(var13));
+-         } else if (!Objects.equals(var14, var7.get(var13)) && var15.containsKey(var13)) {
+-            if (!Objects.equals(var7.get(var13), var15.get(var13)) && var4) {
+-               var10++;
++      Map<String, Object> newDefaultValues = YamlText.values(YamlText.parse(newDefaultText, "new default"));
++      YamlConfiguration mergedConfig = YamlText.parse(newDefaultText, "new default");
++      int replacedCount = 0;
++
++      for (Entry<String, Object> existingEntry : existingValues.entrySet()) {
++         String key = (String)existingEntry.getKey();
++         Object existingValue = existingEntry.getValue();
++         if (!defaultValues.containsKey(key)) {
++            mergedConfig.set(key, existingConfig.get(key));
++         } else if (!Objects.equals(existingValue, defaultValues.get(key)) && newDefaultValues.containsKey(key)) {
++            if (!Objects.equals(defaultValues.get(key), newDefaultValues.get(key)) && standaloneMode) {
++               replacedCount++;
+             } else {
+-               var16.set(var13, var5.get(var13));
++               mergedConfig.set(key, existingConfig.get(key));
+             }
+          }
+       }
+ 
+-      for (String var18 : var7.keySet()) {
+-         if (!var6.containsKey(var18) && !var5.isConfigurationSection(var18)) {
+-            var16.set(var18, null);
++      for (String defaultKey : defaultValues.keySet()) {
++         if (!existingValues.containsKey(defaultKey) && !existingConfig.isConfigurationSection(defaultKey)) {
++            mergedConfig.set(defaultKey, null);
+          }
+       }
+ 
+-      removeEmptySections(var16, var5);
+-      return new ConfigLanguage.Merge(YamlText.write(var3, var16), var10);
++      removeEmptySections(mergedConfig, existingConfig);
++      return new ConfigLanguage.Merge(YamlText.write(newDefaultText, mergedConfig), replacedCount);
+    }
+ 
+-   private static void removeEmptySections(YamlConfiguration var0, YamlConfiguration var1) {
+-      boolean var2 = true;
++   private static void removeEmptySections(YamlConfiguration config, YamlConfiguration defaults) {
++      boolean changed = true;
+ 
+-      while (var2) {
+-         var2 = false;
++      while (changed) {
++         changed = false;
+ 
+-         for (String var4 : new ArrayList(var0.getKeys(true))) {
+-            if (var0.isConfigurationSection(var4) && var0.getConfigurationSection(var4).getKeys(false).isEmpty() && !var1.isConfigurationSection(var4)) {
+-               var0.set(var4, null);
+-               var2 = true;
++         for (String keyPath : new ArrayList<>(config.getKeys(true))) {
++            if (config.isConfigurationSection(keyPath) && config.getConfigurationSection(keyPath).getKeys(false).isEmpty() && !defaults.isConfigurationSection(keyPath)) {
++               config.set(keyPath, null);
++               changed = true;
+             }
+          }
+       }
+@@ -303,20 +300,20 @@
+       return !var1.containsKey(var4) && !var4.equals("en") ? null : var4;
+    }
+ 
+-   private String previousDefault(String var1, String var2) {
+-      File var3 = new File(this.folder, var1 + "/" + var2);
+-      return !var1.equals("en") && var3.exists() ? text(var3) : this.jar(var2);
++   private String previousDefault(String languageCode, String fileName) throws IOException {
++      File languageFile = new File(this.folder, languageCode + "/" + fileName);
++      return !languageCode.equals("en") && languageFile.exists() ? text(languageFile) : this.jar(fileName);
+    }
+ 
+-   private String jar(String var1) {
+-      return new String(YamlText.read(this.plugin::getResource, var1), StandardCharsets.UTF_8);
++   private String jar(String fileName) throws IOException {
++      return new String(YamlText.read(this.plugin::getResource, fileName), StandardCharsets.UTF_8);
+    }
+ 
+-   private static String text(File var0) {
+-      return new String(Files.readAllBytes(var0.toPath()), StandardCharsets.UTF_8);
++   private static String text(File file) throws IOException {
++      return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+ 
+-   private Map<String, ConfigLanguage.Language> languages() {
++   private Map<String, ConfigLanguage.Language> languages() throws IOException {
+       try (InputStreamReader var1 = new InputStreamReader(open(BASE_URL + "2.0" + "/version.json"), StandardCharsets.UTF_8)) {
+          return parseLanguages(new JsonParser().parse(var1).getAsJsonObject());
+       } catch (RuntimeException var15) {
+@@ -343,35 +340,35 @@
+       return var1;
+    }
+ 
+-   private void download(String var1, File var2) {
+-      deleteFolder(var2);
+-      if (!var2.mkdirs()) {
+-         throw new IOException("Could not create " + var2);
++   private void download(String languageCode, File destinationFolder) throws IOException {
++      deleteFolder(destinationFolder);
++      if (!destinationFolder.mkdirs()) {
++         throw new IOException("Could not create " + destinationFolder);
+       }
+ 
+       try {
+-         for (String var6 : FILES) {
+-            try (InputStream var7 = open(BASE_URL + "2.0" + "/" + var1 + "/" + var6)) {
+-               byte[] var9 = YamlText.readAll(var7);
+-               YamlText.parse(new String(var9, StandardCharsets.UTF_8), var1 + "/" + var6);
+-               Files.write(new File(var2, var6).toPath(), var9);
++         for (String fileName : FILES) {
++            try (InputStream inputStream = open(BASE_URL + "2.0" + "/" + languageCode + "/" + fileName)) {
++               byte[] fileBytes = YamlText.readAll(inputStream);
++               YamlText.parse(new String(fileBytes, StandardCharsets.UTF_8), languageCode + "/" + fileName);
++               Files.write(new File(destinationFolder, fileName).toPath(), fileBytes);
+             }
+          }
+-      } catch (IOException var20) {
+-         deleteFolder(var2);
+-         throw var20;
++      } catch (IOException ioException) {
++         deleteFolder(destinationFolder);
++         throw ioException;
+       }
+    }
+ 
+-   private static InputStream open(String var0) {
+-      if (var0.startsWith("file:")) {
+-         return new BufferedInputStream(new FileInputStream(new File(var0.substring(5))));
++   private static InputStream open(String url) throws IOException {
++      if (url.startsWith("file:")) {
++         return new BufferedInputStream(new FileInputStream(new File(url.substring(5))));
+       }
+ 
+-      URLConnection var1 = new URL(var0).openConnection();
+-      var1.setConnectTimeout(10000);
+-      var1.setReadTimeout(10000);
+-      return new BufferedInputStream(var1.getInputStream());
++      URLConnection connection = new URL(url).openConnection();
++      connection.setConnectTimeout(10000);
++      connection.setReadTimeout(10000);
++      return new BufferedInputStream(connection.getInputStream());
+    }
+ 
+    private static void deleteFolder(File var0) {

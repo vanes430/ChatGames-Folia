@@ -1,0 +1,52 @@
+Subject: ToggleAllCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/ToggleAllCommand.java b/org/nsider/chatgames/commands/sub/ToggleAllCommand.java
+--- a/org/nsider/chatgames/commands/sub/ToggleAllCommand.java
++++ b/org/nsider/chatgames/commands/sub/ToggleAllCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import org.bukkit.command.CommandSender;
+ import org.nsider.chatgames.ChatGames;
+ import org.nsider.chatgames.commands.CommandSupport;
+@@ -18,17 +19,27 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      this.plugin.getScheduler().onGlobal(() -> {
+-         MainTask var2x = this.plugin.getMainTask();
+-         boolean var3 = !var2x.isTaskEnabled();
+-         if (var3) {
+-            var2x.enable();
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      if (Bukkit.isGlobalTickThread()) { 
++         MainTask mainTask = this.plugin.getMainTask();
++         boolean taskEnabled = !mainTask.isTaskEnabled();
++         if (taskEnabled) {
++            mainTask.enable();
+          } else {
+-            var2x.cancel();
++            mainTask.cancel();
+          }
+ 
+-         CommandSupport.send(var1, MessageKey.TOGGLE_ALL, "%state%", CommandSupport.state(var3));
+-      });
++         CommandSupport.send(sender, MessageKey.TOGGLE_ALL, "%state%", CommandSupport.state(taskEnabled));
++       } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++         MainTask mainTask = this.plugin.getMainTask();
++         boolean taskEnabled = !mainTask.isTaskEnabled();
++         if (taskEnabled) {
++            mainTask.enable();
++         } else {
++            mainTask.cancel();
++         }
++
++         CommandSupport.send(sender, MessageKey.TOGGLE_ALL, "%state%", CommandSupport.state(taskEnabled));
++      }); }
+    }
+ }

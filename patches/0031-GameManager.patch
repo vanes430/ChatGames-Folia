@@ -1,0 +1,54 @@
+Subject: GameManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/games/manager/GameManager.java b/org/nsider/chatgames/games/manager/GameManager.java
+--- a/org/nsider/chatgames/games/manager/GameManager.java
++++ b/org/nsider/chatgames/games/manager/GameManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.games.manager;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.util.ArrayList;
+ import java.util.List;
+ import lombok.Generated;
+@@ -17,7 +18,6 @@
+ import org.nsider.chatgames.lib.inventorymanager.extras.Nullable;
+ import org.nsider.chatgames.model.player.ChatGamesPlayer;
+ import org.nsider.chatgames.model.player.ChatGamesPlayerManager;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ 
+ public class GameManager {
+    private final ChatGames plugin;
+@@ -26,7 +26,7 @@
+    private final AnswerHandler answerHandler;
+    @Nullable
+    private volatile Game game;
+-   private final List<ChatGamesScheduler.Task> roundTasks = new ArrayList<>();
++   private final List<ScheduledTask> roundTasks = new ArrayList<>();
+    @Nullable
+    private volatile GameType lastStarted;
+ 
+@@ -85,8 +85,8 @@
+       this.game = var1;
+    }
+ 
+-   public synchronized void addTask(@Nonnull ChatGamesScheduler.Task var1) {
+-      this.roundTasks.add(var1);
++   public synchronized void addTask(@Nonnull ScheduledTask task) {
++      this.roundTasks.add(task);
+    }
+ 
+    public void conclude(@Nonnull Game var1) {
+@@ -154,8 +154,8 @@
+    }
+ 
+    private synchronized void cancelRoundTasks() {
+-      for (ChatGamesScheduler.Task var2 : this.roundTasks) {
+-         ChatGamesScheduler.cancel(var2);
++      for (ScheduledTask task : this.roundTasks) {
++         if (task != null) task.cancel();
+       }
+ 
+       this.roundTasks.clear();

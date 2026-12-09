@@ -1,0 +1,91 @@
+Subject: PresetCommand: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/PresetCommand.java b/org/nsider/chatgames/commands/sub/PresetCommand.java
+--- a/org/nsider/chatgames/commands/sub/PresetCommand.java
++++ b/org/nsider/chatgames/commands/sub/PresetCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Collections;
+@@ -49,45 +50,51 @@
+       CommandSupport.usage(var1, "/chatgames preset <list|load|save> [name]");
+    }
+ 
+-   private void list(CommandSender var1) {
+-      List var2 = PresetManager.getNames();
+-      if (var2.isEmpty()) {
+-         CommandSupport.send(var1, MessageKey.PRESET_LIST_EMPTY);
++   private void list(CommandSender sender) {
++      List<String> presetNames = PresetManager.getNames();
++      if (presetNames.isEmpty()) {
++         CommandSupport.send(sender, MessageKey.PRESET_LIST_EMPTY);
+       } else {
+-         String var3 = PresetManager.getActive();
+-         String var4 = ConfigManager.getMessages().get(MessageKey.PRESET_ACTIVE_MARKER);
+-         CommandSupport.send(var1, MessageKey.PRESET_LIST_HEADER);
++         String activePreset = PresetManager.getActive();
++         String activeMarker = ConfigManager.getMessages().get(MessageKey.PRESET_ACTIVE_MARKER);
++         CommandSupport.send(sender, MessageKey.PRESET_LIST_HEADER);
+ 
+-         for (String var6 : var2) {
++         for (String presetName : presetNames) {
+             CommandSupport.send(
+-               var1,
++               sender,
+                MessageKey.PRESET_LIST_ENTRY,
+                "%preset%",
+-               var6,
++               presetName,
+                "%active%",
+-               var6.equals(var3) ? var4 : "",
++               presetName.equals(activePreset) ? activeMarker : "",
+                "%games%",
+-               describe(PresetManager.getGames(var6, null))
++               describe(PresetManager.getGames(presetName, null))
+             );
+          }
+       }
+    }
+ 
+-   private void load(CommandSender var1, String var2) {
+-      if (var2.equalsIgnoreCase("none")) {
+-         this.plugin.getScheduler().onGlobal(() -> {
++   private void load(CommandSender sender, String presetName) {
++      if (presetName.equalsIgnoreCase("none")) {
++         if (Bukkit.isGlobalTickThread()) { 
+             this.plugin.getMainTask().applyPreset(null);
+-            CommandSupport.send(var1, MessageKey.PRESET_CLEARED);
+-         });
++            CommandSupport.send(sender, MessageKey.PRESET_CLEARED);
++          } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++            this.plugin.getMainTask().applyPreset(null);
++            CommandSupport.send(sender, MessageKey.PRESET_CLEARED);
++         }); }
+       } else {
+-         String var3 = find(var2);
+-         if (var3 == null) {
+-            CommandSupport.send(var1, MessageKey.PRESET_NOT_FOUND, "%preset%", var2);
++         String foundPresetName = find(presetName);
++         if (foundPresetName == null) {
++            CommandSupport.send(sender, MessageKey.PRESET_NOT_FOUND, "%preset%", presetName);
+          } else {
+-            this.plugin.getScheduler().onGlobal(() -> {
+-               this.plugin.getMainTask().applyPreset(var3);
+-               CommandSupport.send(var1, MessageKey.PRESET_LOADED, "%preset%", var3, "%games%", describe(this.plugin.getMainTask().getEnabledGames()));
+-            });
++            if (Bukkit.isGlobalTickThread()) { 
++               this.plugin.getMainTask().applyPreset(foundPresetName);
++               CommandSupport.send(sender, MessageKey.PRESET_LOADED, "%preset%", foundPresetName, "%games%", describe(this.plugin.getMainTask().getEnabledGames()));
++             } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++               this.plugin.getMainTask().applyPreset(foundPresetName);
++               CommandSupport.send(sender, MessageKey.PRESET_LOADED, "%preset%", foundPresetName, "%games%", describe(this.plugin.getMainTask().getEnabledGames()));
++            }); }
+          }
+       }
+    }

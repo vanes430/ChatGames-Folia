@@ -1,0 +1,169 @@
+Subject: DiscordManager: replace ChatGamesScheduler facade with direct Folia scheduler calls
+
+No scheduler helper/wrapper remains: this file’s ChatGamesScheduler calls (cancel, globalTimer, onGlobal) now invoke the Folia schedulers directly at the call site (global region / entity / async), and ChatGamesScheduler.Task references become io.papermc.paper.threadedregions.scheduler.ScheduledTask where applicable. The facade class itself is excluded from the jar via removed-classes.txt.
+
+---
+diff --git a/org/nsider/chatgames/discord/DiscordManager.java b/org/nsider/chatgames/discord/DiscordManager.java
+--- a/org/nsider/chatgames/discord/DiscordManager.java
++++ b/org/nsider/chatgames/discord/DiscordManager.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.discord;
+ 
++import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+ import java.time.LocalDate;
+ import java.time.LocalTime;
+ import java.time.format.DateTimeFormatter;
+@@ -45,7 +46,6 @@
+ import org.nsider.chatgames.placeholders.LeaderboardSnapshot;
+ import org.nsider.chatgames.races.Race;
+ import org.nsider.chatgames.races.RaceManager;
+-import org.nsider.chatgames.utils.management.ChatGamesScheduler;
+ import org.nsider.chatgames.utils.management.TimeUtils;
+ 
+ public final class DiscordManager implements Listener {
+@@ -83,9 +83,9 @@
+    @Nullable
+    private DiscordQueue.LiveMessage globalPost;
+    @Nullable
+-   private ChatGamesScheduler.Task globalUpdates;
++   private ScheduledTask globalUpdates;
+    @Nullable
+-   private ChatGamesScheduler.Task leaderboardTask;
++   private ScheduledTask leaderboardTask;
+    private int globalShownProgress = -1;
+    @Nullable
+    private String lastLeaderboard;
+@@ -104,16 +104,16 @@
+    public void load() {
+       ConfigManager.Discord var1 = ConfigManager.getDiscord();
+       this.settings = var1 == null ? DiscordManager.Settings.OFF : DiscordManager.Settings.read(var1, this.plugin);
+-      ChatGamesScheduler.cancel(this.leaderboardTask);
++      if (this.leaderboardTask != null) this.leaderboardTask.cancel();
+       this.leaderboardTask = null;
+       if (this.settings.enabled && this.settings.isOn("leaderboard")) {
+-         this.leaderboardTask = this.plugin.getScheduler().globalTimer(this::checkLeaderboardTime, 600L, 600L);
++         this.leaderboardTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> this.checkLeaderboardTime(), Math.max(1L, 600L), Math.max(1L, 600L));
+       }
+    }
+ 
+    public void shutdown() {
+-      ChatGamesScheduler.cancel(this.leaderboardTask);
+-      ChatGamesScheduler.cancel(this.globalUpdates);
++      if (this.leaderboardTask != null) this.leaderboardTask.cancel();
++      if (this.globalUpdates != null) this.globalUpdates.cancel();
+       this.queue.shutdown();
+    }
+ 
+@@ -231,16 +231,16 @@
+       }
+    }
+ 
+-   public void globalStarted(@Nonnull GlobalSession var1) {
++   public void globalStarted(@Nonnull GlobalSession session) {
+       this.stopGlobalUpdates();
+-      DiscordManager.Settings var2 = this.settings;
+-      if (var2.posts("global", var1.getType())) {
+-         Map var3 = this.globalValues(var2, var1);
+-         this.globalPost = this.post(var2, "global", "progress", var3);
+-         this.globalShownProgress = var1.getProgress().getProgress();
+-         if (this.globalPost != null && var2.section("global").getBoolean("live", true)) {
+-            long var4 = 20L * Math.max(5, var2.section("global").getInt("update-seconds", 15));
+-            this.globalUpdates = this.plugin.getScheduler().globalTimer(() -> this.updateGlobal(var1), var4, var4);
++      DiscordManager.Settings settings = this.settings;
++      if (settings.posts("global", session.getType())) {
++         Map globalValues = this.globalValues(settings, session);
++         this.globalPost = this.post(settings, "global", "progress", globalValues);
++         this.globalShownProgress = session.getProgress().getProgress();
++         if (this.globalPost != null && settings.section("global").getBoolean("live", true)) {
++            long updateIntervalTicks = 20L * Math.max(5, settings.section("global").getInt("update-seconds", 15));
++            this.globalUpdates = Bukkit.getGlobalRegionScheduler().runAtFixedRate(this.plugin, task -> this.updateGlobal(session), Math.max(1L, updateIntervalTicks), Math.max(1L, updateIntervalTicks));
+          }
+       }
+    }
+@@ -291,7 +291,7 @@
+    }
+ 
+    private void stopGlobalUpdates() {
+-      ChatGamesScheduler.cancel(this.globalUpdates);
++      if (this.globalUpdates != null) this.globalUpdates.cancel();
+       this.globalUpdates = null;
+       this.globalPost = null;
+       this.globalShownProgress = -1;
+@@ -342,37 +342,50 @@
+    }
+ 
+    @EventHandler(priority = EventPriority.MONITOR)
+-   public void onStreak(ChatGamesStreakEvent var1) {
+-      DiscordManager.Settings var2 = this.settings;
+-      if (var2.isOn("streaks") && var2.section("streaks").getIntegerList("days").contains(var1.getDays())) {
+-         UUID var3 = var1.getPlayer().getUniqueId();
+-         String var4 = var1.getStreak();
+-         int var5 = var1.getDays();
+-         this.plugin.getScheduler().onGlobal(() -> {
+-            Map var5x = var2.base();
+-            this.putPlayer(var2, var5x, "player", var3);
+-            String var6 = ConfigManager.getStreaks() == null ? null : ConfigManager.getStreaks().getString(var4 + ".name");
+-            var5x.put("%streak%", DiscordText.escape(DiscordText.stripColors(var6 != null ? var6 : var4)));
+-            var5x.put("%days%", String.valueOf(var5));
+-            this.post(var2, "streaks", "message", var5x);
+-         });
++   public void onStreak(ChatGamesStreakEvent event) {
++      DiscordManager.Settings settings = this.settings;
++      if (settings.isOn("streaks") && settings.section("streaks").getIntegerList("days").contains(event.getDays())) {
++         UUID playerId = event.getPlayer().getUniqueId();
++         String streakName = event.getStreak();
++         int days = event.getDays();
++         if (Bukkit.isGlobalTickThread()) { 
++            Map placeholders = settings.base();
++            this.putPlayer(settings, placeholders, "player", playerId);
++            String streakDisplayName = ConfigManager.getStreaks() == null ? null : ConfigManager.getStreaks().getString(streakName + ".name");
++            placeholders.put("%streak%", DiscordText.escape(DiscordText.stripColors(streakDisplayName != null ? streakDisplayName : streakName)));
++            placeholders.put("%days%", String.valueOf(days));
++            this.post(settings, "streaks", "message", placeholders);
++          } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++            Map placeholders = settings.base();
++            this.putPlayer(settings, placeholders, "player", playerId);
++            String streakDisplayName = ConfigManager.getStreaks() == null ? null : ConfigManager.getStreaks().getString(streakName + ".name");
++            placeholders.put("%streak%", DiscordText.escape(DiscordText.stripColors(streakDisplayName != null ? streakDisplayName : streakName)));
++            placeholders.put("%days%", String.valueOf(days));
++            this.post(settings, "streaks", "message", placeholders);
++         }); }
+       }
+    }
+ 
+    @EventHandler(priority = EventPriority.MONITOR)
+-   public void onChallenge(ChatGamesChallengeCompleteEvent var1) {
+-      DiscordManager.Settings var2 = this.settings;
+-      if (var2.isOn("challenges")) {
+-         UUID var3 = var1.getPlayer().getUniqueId();
+-         String var4 = var1.getChallengeName();
+-         String var5 = var1.getPeriod().toLowerCase(Locale.ROOT);
+-         this.plugin.getScheduler().onGlobal(() -> {
+-            Map var5x = var2.base();
+-            this.putPlayer(var2, var5x, "player", var3);
+-            var5x.put("%challenge%", DiscordText.escape(DiscordText.stripColors(var4)));
+-            var5x.put("%period%", var2.section("challenges").getString("periods." + var5, var5));
+-            this.post(var2, "challenges", "message", var5x);
+-         });
++   public void onChallenge(ChatGamesChallengeCompleteEvent event) {
++      DiscordManager.Settings settings = this.settings;
++      if (settings.isOn("challenges")) {
++         UUID playerId = event.getPlayer().getUniqueId();
++         String challengeName = event.getChallengeName();
++         String period = event.getPeriod().toLowerCase(Locale.ROOT);
++         if (Bukkit.isGlobalTickThread()) { 
++            Map placeholders = settings.base();
++            this.putPlayer(settings, placeholders, "player", playerId);
++            placeholders.put("%challenge%", DiscordText.escape(DiscordText.stripColors(challengeName)));
++            placeholders.put("%period%", settings.section("challenges").getString("periods." + period, period));
++            this.post(settings, "challenges", "message", placeholders);
++          } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++            Map placeholders = settings.base();
++            this.putPlayer(settings, placeholders, "player", playerId);
++            placeholders.put("%challenge%", DiscordText.escape(DiscordText.stripColors(challengeName)));
++            placeholders.put("%period%", settings.section("challenges").getString("periods." + period, period));
++            this.post(settings, "challenges", "message", placeholders);
++         }); }
+       }
+    }
+ 

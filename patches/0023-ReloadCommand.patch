@@ -1,0 +1,91 @@
+Subject: ReloadCommand
+
+---
+diff --git a/org/nsider/chatgames/commands/sub/ReloadCommand.java b/org/nsider/chatgames/commands/sub/ReloadCommand.java
+--- a/org/nsider/chatgames/commands/sub/ReloadCommand.java
++++ b/org/nsider/chatgames/commands/sub/ReloadCommand.java
+@@ -1,5 +1,6 @@
+ package org.nsider.chatgames.commands.sub;
+ 
++import org.bukkit.Bukkit;
+ import java.util.List;
+ import org.bukkit.command.CommandSender;
+ import org.nsider.chatgames.ChatGames;
+@@ -21,36 +22,57 @@
+    }
+ 
+    @Override
+-   public void execute(@Nonnull CommandSender var1, @Nonnull String[] var2) {
+-      this.plugin
+-         .getScheduler()
+-         .onGlobal(
+-            () -> {
+-               List var2x = this.plugin.reloadAll();
+-               Messages var3 = ConfigManager.getMessages();
+-               if (var2x.isEmpty()) {
+-                  MessageUtils.sendMessage(var1, var3.get(MessageKey.CONFIG_RELOADED));
++   public void execute(@Nonnull CommandSender sender, @Nonnull String[] arguments) {
++      if (Bukkit.isGlobalTickThread()) { 
++               List<ConfigLoadError> loadErrors = this.plugin.reloadAll();
++               Messages messages = ConfigManager.getMessages();
++               if (loadErrors.isEmpty()) {
++                  MessageUtils.sendMessage(sender, messages.get(MessageKey.CONFIG_RELOADED));
+                } else {
+-                  MessageUtils.sendMessage(var1, var3.get(MessageKey.CONFIG_RELOAD_FAILED));
++                  MessageUtils.sendMessage(sender, messages.get(MessageKey.CONFIG_RELOAD_FAILED));
+ 
+-                  for (ConfigLoadError var5 : var2x) {
++                  for (ConfigLoadError loadError : loadErrors) {
+                      MessageUtils.sendMessage(
+-                        var1,
+-                        var5.hasPosition()
+-                           ? var3.get(
++                        sender,
++                        loadError.hasPosition()
++                           ? messages.get(
+                               MessageKey.CONFIG_RELOAD_FAILED_FILE,
+                               "%file%",
+-                              var5.getFile(),
++                              loadError.getFile(),
+                               "%line%",
+-                              String.valueOf(var5.getLine()),
++                              String.valueOf(loadError.getLine()),
+                               "%column%",
+-                              String.valueOf(var5.getColumn())
++                              String.valueOf(loadError.getColumn())
+                            )
+-                           : var3.get(MessageKey.CONFIG_RELOAD_FAILED_UNREADABLE, "%file%", var5.getFile())
++                           : messages.get(MessageKey.CONFIG_RELOAD_FAILED_UNREADABLE, "%file%", loadError.getFile())
+                      );
+                   }
+                }
+-            }
+-         );
++             } else { Bukkit.getGlobalRegionScheduler().execute(this.plugin, () -> {
++               List<ConfigLoadError> loadErrors = this.plugin.reloadAll();
++               Messages messages = ConfigManager.getMessages();
++               if (loadErrors.isEmpty()) {
++                  MessageUtils.sendMessage(sender, messages.get(MessageKey.CONFIG_RELOADED));
++               } else {
++                  MessageUtils.sendMessage(sender, messages.get(MessageKey.CONFIG_RELOAD_FAILED));
++
++                  for (ConfigLoadError loadError : loadErrors) {
++                     MessageUtils.sendMessage(
++                        sender,
++                        loadError.hasPosition()
++                           ? messages.get(
++                              MessageKey.CONFIG_RELOAD_FAILED_FILE,
++                              "%file%",
++                              loadError.getFile(),
++                              "%line%",
++                              String.valueOf(loadError.getLine()),
++                              "%column%",
++                              String.valueOf(loadError.getColumn())
++                           )
++                           : messages.get(MessageKey.CONFIG_RELOAD_FAILED_UNREADABLE, "%file%", loadError.getFile())
++                     );
++                  }
++               }
++            }); }
+    }
+ }
